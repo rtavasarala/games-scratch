@@ -90,6 +90,18 @@ test("identical timed inputs produce the same trajectories with effects on and o
   assert.equal(replay(true), replay(false));
 });
 
+test("a second glove breaks a crown shield during the first hit cooldown", () => {
+  const play = cabinet();
+  assert.ok(play(`reset(3); round = level.drops; spawn();
+    for (const g of gears.slice(0,2)) {
+      g.speed = 750;
+      const [x,y] = glove(g);
+      Object.assign(bug, { x, y: y-50, vx: 0, vy: 1600 });
+      collide(g, true, false);
+    }
+    bug.hits.size === 2 && !bug.shield && bug.strikes === 2`));
+});
+
 test("all shifts start meshed and finish with finite physics", () => {
   const play = cabinet();
   for (let i = 0; i < 12; i++) {
