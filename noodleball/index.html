@@ -81,7 +81,10 @@
       keys = new Set();
     function refreshBest() {
       try {
-        best = Math.max(best, Number(localStorage.getItem("noodleball.best")) || 0);
+        best = Math.max(
+          best,
+          Number(localStorage.getItem("noodleball.best")) || 0,
+        );
       } catch {}
     }
     refreshBest();
@@ -109,8 +112,15 @@
       }
     }
     function resize() {
-      const w = document.body.clientWidth,
-        h = document.body.clientHeight;
+      const style = getComputedStyle(document.body);
+      const w =
+        document.body.clientWidth -
+        parseFloat(style.paddingLeft) -
+        parseFloat(style.paddingRight);
+      const h =
+        document.body.clientHeight -
+        parseFloat(style.paddingTop) -
+        parseFloat(style.paddingBottom);
       const scale = Math.min(w / 480, h / 800);
       const width = clamp(w / scale, 480, 920),
         height = clamp(h / scale, 800, 1040);
