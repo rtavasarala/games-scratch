@@ -953,6 +953,11 @@
     }
     let lastTime = performance.now();
     function frame(now) {
+      if (window.frameElement?.inert) {
+        lastTime = now;
+        requestAnimationFrame(frame);
+        return;
+      }
       let dt = clamp((now - lastTime) / 1000, 0, 1 / 30);
       lastTime = now;
       if (freeze > 0) freeze -= dt;

@@ -1,0 +1,85 @@
+@font-face {
+  font-family: Anton;
+  src: url("/assets/Anton-Regular.ttf") format("truetype");
+  font-display: swap;
+}
+* { box-sizing: border-box; }
+:root { --ink: #1d1919; --cream: #fff9e9; }
+body {
+  margin: 0;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  color: var(--ink);
+  background: var(--cream);
+  font: 16px/1.3 Arial, sans-serif;
+}
+header, .heading, button, a { display: flex; align-items: center; }
+header {
+  justify-content: space-between;
+  padding: calc(5px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 5px max(12px, env(safe-area-inset-left));
+  border-bottom: 3px solid;
+}
+h1, .heading, strong, button {
+  margin: 0;
+  font: 400 20px/1.2 Anton, Impact, sans-serif;
+  text-transform: uppercase;
+}
+h1 { font-size: clamp(17px, 5vw, 26px); transform: skew(-8deg); text-shadow: 1.5px 1.5px var(--accent); }
+button {
+  cursor: pointer;
+  color: inherit;
+  background: var(--accent);
+  gap: 8px;
+  padding: 0 12px;
+  height: 40px;
+  border: 2px solid;
+  border-radius: 10px;
+  box-shadow: 2px 2px;
+  font-size: 17px;
+}
+button:active { transform: translate(2px, 2px); box-shadow: none; }
+#number {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: bold 14px monospace;
+}
+#number::after {
+  content: "";
+  width: 48px;
+  height: 12px;
+  background: conic-gradient(var(--ink) 25%, transparent 0 50%, var(--ink) 0 75%, transparent 0) 0 0 / 12px 12px;
+}
+iframe { display: block; width: 100%; height: 100%; border: 0; }
+dialog {
+  color: inherit;
+  background: var(--cream);
+  width: min(408px, 94vw);
+  padding: 14px;
+  border: 3px solid;
+  box-shadow: 5px 6px;
+  border-radius: 18px;
+}
+dialog::backdrop { background: #09101cba; }
+.heading { justify-content: space-between; margin-bottom: 12px; font-size: 26px; }
+#close { width: 40px; justify-content: center; font: bold 24px Arial, sans-serif; }
+nav { display: grid; gap: 10px; }
+a {
+  gap: 12px;
+  padding: 8px;
+  border-radius: 12px;
+  border: 2px solid;
+  color: inherit;
+  text-decoration: none;
+}
+a[aria-current] { background: var(--accent); }
+img { width: 30%; height: auto; border-radius: 6px; }
+small { display: block; margin-top: 4px; }
+:is(button, a):focus-visible { outline: 3px solid #2859da; outline-offset: 3px; }
+@media (hover: hover) {
+  a:hover { box-shadow: 2px 2px; }
+}
+@media (max-width: 360px) {
+  #number::after { display: none; }
+}
