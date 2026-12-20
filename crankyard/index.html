@@ -786,9 +786,9 @@
       for (const g of gears) {
         g.kick = Math.max(0, g.kick - dt);
         g.stall = Math.max(0, g.stall - dt);
-        if (locked || g.free) continue;
+        if (locked) continue;
         g.counter = Math.max(0, g.counter - dt);
-        g.a += (g.speed / g.r) * dt;
+        if (!g.free) g.a += (g.speed / g.r) * dt;
         g.speed *= Math.exp(-dt * 0.85);
       }
       if (!started) return;
