@@ -243,6 +243,8 @@
         vy: 0,
         r: mass > 1 ? 34 : 28,
         mass,
+        angle: 0,
+        spin: 0,
         readyAt: clock + (round > 0 && !extra ? 0.42 : 0),
         squish: 0,
         span: -1,
@@ -319,9 +321,12 @@
     function spring() {
       return {
         y: Array(segments + 1).fill(0),
-        v: Array(segments + 1).fill(0),
+        previous: Array(segments + 1).fill(0),
         stress: 0,
       };
+    }
+    function velocity(s, n) {
+      return (s.y[n] - s.previous[n]) / tick;
     }
     function spans() {
       return rope.hook
@@ -362,15 +367,15 @@
       for (const b of buns) {
         if (b.span < 0) continue;
         const oldNode = node(b, lines[b.span]);
-        const v = old[b.span].v[oldNode];
+        const v = velocity(old[b.span], oldNode);
         const rebound = Math.max(0, old[b.span].y[oldNode] * 24 - v * 0.35);
         b.span = on && b.x < peg.x !== rope.a.x < peg.x ? 1 : 0;
         const line = spans()[b.span],
           s = rope.springs[b.span],
           n = node(b, line);
         s.y[n] = clamp(b.y + b.r - surface(b, line, s), 0, 65);
-        s.v[n] += v;
-        if (!on) for (let i = 1; i < segments; i++) s.v[i] -= b.mass * rebound;
+        s.previous[n] = s.y[n] - v * tick;
+        if (!on) for (let i = 1; i < segments; i++) s.previous[i] += b.mass * rebound * tick;
       }
       sound(on ? 710 : 480, 0.15, on ? 1280 : 160);
       burst(peg.x, peg.y, gold, on ? "SPLIT" : "SLIP");
@@ -419,7 +424,8 @@
       const speed = draw * Math.sqrt(190 / (1 + b.mass));
       const tilt = clamp(slope, -1, 1);
       const normal = speed / Math.hypot(1, tilt);
-      return { vx: tilt * normal, vy: -normal - 0.12 * s.v[n] };
+      return { vx: tilt * normal, vy: -normal - 0.12 * velocity(s, n),
+        spin: b.spin + tilt * normal * 0.36 / b.r };
     }
     // Unit normal points into the bun. Limit sliding friction by the
     // normal impulse, with zero inverse mass for fixed surfaces.
@@ -429,14 +435,19 @@
       if (closing <= 0) return 0;
       const inverse = 1 / b.mass + (other ? 1 / other.mass : 0);
       const j = (1 + bounce) * closing / inverse;
-      const slide = clamp((dx * ny - dy * nx) / inverse, -friction * j, friction * j);
+      // At contact, rolling changes the slip velocity. I = 2mr²/5 for each bun.
+      const slip = dx * ny - dy * nx + (b.spin || 0) * b.r +
+        (other ? other.spin * other.r : 0);
+      const slide = clamp(slip / (3.5 * inverse), -friction * j, friction * j);
       const x = nx * j - ny * slide, y = ny * j + nx * slide;
       b.vx += x / b.mass;
       b.vy += y / b.mass;
+      b.spin = (b.spin || 0) - 2.5 * slide / (b.mass * b.r);
       b.squish = Math.min(1, closing / 600);
       if (other) {
         other.vx -= x / other.mass;
         other.vy -= y / other.mass;
+        other.spin -= 2.5 * slide / (other.mass * other.r);
         other.squish = b.squish;
       }
       return closing;
@@ -573,18 +584,26 @@
         if (b.span < 0) continue;
         const line = lines[b.span],
           n = node(b, line);
-        rope.springs[b.span].v[n] += dt * gravity * b.mass / 0.2;
+        rope.springs[b.span].previous[n] -= dt * dt * gravity * b.mass / 0.2;
       }
       for (const [i, [a, z]] of lines.entries()) {
         const s = rope.springs[i],
           length = Math.hypot(a.x - z.x, a.y - z.y);
-        const k = clamp(1450000 / (length + 150), 1200, 5500);
+        // Pinned Verlet nodes move transverse to the baseline. A longer
+        // deformed arc raises the tension on the entire span.
+        const rest = Math.max(1, length / segments);
+        let arc = 0;
+        for (let j = 1; j <= segments; j++)
+          arc += Math.hypot(rest, s.y[j] - s.y[j - 1]);
+        const strain = clamp(arc / (segments * rest) - 1, 0, 0.4);
+        const k = clamp(1450000 / (length + 150), 1200, 5500) * (1 + 2 * strain);
         for (let j = 1; j < segments; j++) {
-          s.v[j] +=
-            dt * (k * (s.y[j - 1] + s.y[j + 1] - 2 * s.y[j]) - 10 * s.v[j]);
+          const y = s.y[j];
+          const force = k * (s.y[j - 1] + s.y[j + 1] - 2 * y);
+          s.previous[j] = y + (y - s.previous[j]) * Math.exp(-10 * dt) + force * dt * dt;
         }
-        for (let j = 1; j < segments; j++) s.y[j] += dt * s.v[j];
-        s.stress = Math.max(...s.y) / 94 + rope.loaded * 0.13;
+        [s.previous, s.y] = [s.y, s.previous];
+        s.stress = Math.max(...s.y) / 94 + strain * 0.3 + rope.loaded * 0.13;
         if (s.stress >= 1) {
           tear();
           return false;
@@ -618,7 +637,9 @@
         b.caught = clock;
         b.squish = 1;
         const n = node(b, line);
-        s.v[n] = (0.2 * s.v[n] + b.mass * b.vy) / (0.2 + b.mass);
+        const shared = (0.2 * velocity(s, n) + b.mass * b.vy) / (0.2 + b.mass);
+        s.previous[n] = s.y[n] - shared * tick;
+        b.spin += b.vx * 0.35 / b.r;
         b.vx = b.vy = 0;
         sound(115, 0.17, 58);
         burst(b.x, b.y + b.r, gold);
@@ -681,6 +702,8 @@
       for (const b of [...buns]) {
         if (clock < b.readyAt) continue;
         b.squish = Math.max(0, b.squish - dt * 5);
+        b.angle += b.spin * dt;
+        b.spin *= Math.exp(-dt * (b.span >= 0 ? 6 : 0.18));
         if (b.span >= 0) {
           const line = spans()[b.span];
           b.x = mix(line[0].x, line[1].x, fraction(b, line));

@@ -200,6 +200,38 @@ test("pre-serve Focus stays armed until play begins", () => {
   `);
 });
 
+test("off-center contact exchanges spin without adding energy or losing momentum", () => {
+  simulate(390, 789, `
+    spawn(1);
+    const [a, b] = buns;
+    a.vx = 360;
+    a.vy = 150;
+    const energyOf = p => p.mass * (p.vx**2 + p.vy**2 + 0.4 * (p.r * p.spin)**2) / 2;
+    const before = energyOf(a);
+    impact(a, -1, 0, 0.58, 0.16, b);
+    assert.ok(a.spin && b.spin);
+    assert.ok(energyOf(a) + energyOf(b) < before);
+    assert.ok(Math.abs(a.mass * a.vx + b.mass * b.vx - 360) < 1e-8);
+    assert.ok(Math.abs(a.mass * a.vy + b.mass * b.vy - 150) < 1e-8);
+  `);
+});
+
+test("a loaded strand propagates sag but keeps both ends pinned", () => {
+  simulate(390, 789, `
+    begin(26, peg.y + 85);
+    move(W - 26, peg.y + 85);
+    for (let i = 0; i < 245; i++) step(tick);
+    const s = rope.springs[0];
+    assert.equal(s.y[0], 0);
+    assert.equal(s.y[segments], 0);
+    assert.ok(s.y.slice(1, -1).every(y => y > 0));
+    assert.ok(s.stress > 0 && s.stress < 1);
+    for (let i = 0; i < 1000 && !tears; i++) step(tick);
+    assert.equal(tears, 1);
+    assert.match(lastMiss, /snapped/);
+  `);
+});
+
 test("keyboard aim corrections keep both buns on their original lanes", () => {
   for (const [w, h] of [[1280, 665], [390, 789]]) {
     simulate(w, h, `
