@@ -159,7 +159,13 @@
     dialog::backdrop {
       background: #03131bd9;
     }
-    #bank.ready {
+    #bank:disabled {
+      cursor: default;
+      color: #b2ced0;
+      background: #214550;
+      box-shadow: 0 5px #07161d;
+    }
+    #bank:enabled {
       background: #ffdb59;
       box-shadow: 0 5px #be7422, 0 0 22px #ffb12638;
     }
@@ -262,7 +268,7 @@
     <footer>
       <div>
         <small id="status">VAULT 01 &nbsp;/&nbsp; GETAWAY</small>
-        <div id="hint" aria-live="polite">Drag <b>MAGNET</b> from the safe to the van.</div>
+        <div id="hint" aria-live="polite">Drag <b>MAGNET</b> to the van or tap both.</div>
       </div>
       <button class="action" id="bank">Close hatch &nbsp; →</button>
     </footer>
@@ -282,7 +288,7 @@
       Peeling slows time until move three starts a two-second lockdown. Bank before it shuts!
       Drop BOUNCE on the left, middle or right of the floor to aim the launch.
     </p>
-    <p>Keys: 1–3, arrows, Enter to place, Esc to cancel, Space to bank, R to retry.</p>
+    <p>Keys: 1–3, arrows, A/D to aim on the floor, Enter to place, Esc to cancel, Space to bank, R to retry.</p>
     <button class="action">Got it</button>
   </dialog>
   <dialog id="result">
@@ -458,7 +464,7 @@
       previousHud = state;
       const amount = coins.filter((o) => o.inside).length;
       $("count").textContent = amount + " / 5";
-      $("bank").classList.toggle("ready", !!(amount || bar.inside));
+      $("bank").disabled = !amount && !bar.inside;
       $("bar").style.color = bar.inside ? gold : "";
       $("status").textContent =
         moves >= 3
@@ -475,13 +481,13 @@
           : bar.inside
             ? "Crown aboard! Close the hatch."
             : !moves
-              ? "Drag MAGNET from the safe to the van."
+              ? "Drag MAGNET to the van or tap both."
               : amount
                 ? has(floor, 1) ? "Time the hatch to catch the bar!" : "Bank now or aim BOUNCE on the floor."
                 : "Get a coin into the van, then close the hatch.";
     }
     function finish(bank) {
-      if (ended) return;
+      if (ended || (bank && !bar.inside && !coins.some((o) => o.inside))) return;
       ended = true;
       pointer = held = target = null;
       const n = bank ? coins.filter((o) => o.inside).length : 0,
@@ -1154,6 +1160,14 @@
         return;
       }
       if (ended || down) return;
+      const key = e.key.toLowerCase();
+      if (held === rules[1] && target === floor && (key === "a" || key === "d")) {
+        e.preventDefault();
+        const lane = clamp(Math.sign(directionAt(pointer)) + (key === "a" ? -1 : 1), -1, 1);
+        pointer = { x: W * (0.5 + lane / 3), y: F + 32 };
+        hud();
+        return;
+      }
       if (
         ![
           "1",
