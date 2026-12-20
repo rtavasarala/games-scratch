@@ -973,7 +973,18 @@
         say("JAM! Move a gear or tap the marked axle.");
       }
     }
+    function canDrive({ signs, locked }) {
+      if (locked) return false;
+      for (const h of signs.keys()) {
+        if (h.stall > 0) {
+          say("Wait for the stall to clear.");
+          return false;
+        }
+      }
+      return true;
+    }
     function clutch(g) {
+      if (g.free && g.charge && !canDrive(train(g))) return;
       g.free = !g.free;
       tone(g.free ? 240 : 520);
       if (!g.free && g.charge) {
@@ -990,17 +1001,11 @@
         );
     }
     function wind(g, amount) {
-      const { signs, locked } = train(g);
-      if (locked) return;
-      for (const h of signs.keys()) {
-        if (h.stall > 0) {
-          say("Wait for the stall to clear, then wind.");
-          return;
-        }
-      }
+      const assembly = train(g);
+      if (!canDrive(assembly)) return;
       if (g.free) clutch(g);
       if (bug) bug.winds++;
-      for (const h of signs.keys()) h.twist = 0;
+      for (const h of assembly.signs.keys()) h.twist = 0;
       g.twist = amount / 350;
       spin = amount / 100;
       if (!started) {

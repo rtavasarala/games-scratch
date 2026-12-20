@@ -139,6 +139,19 @@ test("a linked stall blocks winding without charging the precision bonus", () =>
     bug.winds === 1 && gears[0].speed > 0`));
 });
 
+test("a stored counter stays armed until the linked stall clears", () => {
+  const play = cabinet();
+  assert.ok(play(`const g = gears[0];
+    gears[1].stall = .48;
+    g.free = true; g.charge = 620;
+    clutch(g); step(1/180);
+    g.free && g.charge === 620 && !g.speed`));
+  assert.ok(play(`for (let i=0;i<90;i++) step(1/180);
+    const before = g.a;
+    clutch(g); step(1/180);
+    !g.free && !g.charge && g.counter && g.a > before`));
+});
+
 test("an off-center beetle impact transfers momentum to a swinging bell", () => {
   const play = cabinet();
   assert.ok(play(`const b = bells[0], [x,y] = bellCenter(b);
