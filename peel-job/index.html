@@ -985,7 +985,7 @@
         ].includes(e.key)
       )
         return;
-      if (e.target instanceof HTMLButtonElement && e.key === "Enter" && !held) return;
+      if (e.target instanceof HTMLButtonElement && ["Enter", " "].includes(e.key)) return;
       e.preventDefault();
       unlock();
       if (e.key === " ") {
@@ -993,6 +993,7 @@
         return;
       }
       if ("123".includes(e.key)) {
+        if (e.target instanceof HTMLButtonElement) e.target.blur();
         peel(rules[Number(e.key) - 1]);
         target = van;
       } else if (held) {
