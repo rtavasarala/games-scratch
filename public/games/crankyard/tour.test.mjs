@@ -44,6 +44,14 @@ test("only completed shifts unlock; best medals survive replay and reload", () =
   assert.equal(cabinet(null)("temporary && stage === 0"), true);
 });
 
+test("muting an older tab preserves a newer tab's progress", () => {
+  const store = new Map();
+  const stale = cabinet(store);
+  cabinet(store)("goals=1; bank=10; finish()");
+  stale("muted=true; save()");
+  assert.ok(cabinet(store)("muted && stage===1 && records[0].best===10"));
+});
+
 test("focus costs charge and expires; banking protects against vent damage", () => {
   const play = cabinet();
   assert.equal(play("wind(gears[0],830); useFocus(); step(.01); energy"), 1);

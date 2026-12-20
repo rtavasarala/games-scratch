@@ -674,22 +674,35 @@
     let audio,
       muted = false,
       best = 0;
-    try {
-      const saved = JSON.parse(localStorage.getItem(saveKey));
+    function mergeProgress() {
+      let saved;
+      try {
+        saved = JSON.parse(localStorage.getItem(saveKey) || "null");
+      } catch {
+        temporary = true;
+        return null;
+      }
       records.forEach((r, i) => {
         const item = saved?.records?.[i];
-        if (Number.isSafeInteger(item?.best) && item.best >= 0) r.best = item.best;
-        if ([1,2,3].includes(item?.stars)) r.stars = item.stars;
+        if (Number.isSafeInteger(item?.best)) r.best = Math.max(r.best, item.best);
+        if ([1,2,3].includes(item?.stars)) r.stars = Math.max(r.stars, item.stars);
       });
+      return saved;
+    }
+    {
+      const saved = mergeProgress();
       muted = saved?.muted === true;
       refreshTools();
       const chosen = Array.from($("kit").options).find(o => o.value === saved?.kit && !o.disabled);
       if (chosen) $("kit").value = chosen.value;
       stage = unlocked();
-    } catch { temporary = true; }
+    }
     function save() {
       try {
+        mergeProgress();
+        best = records[stage].best;
         localStorage.setItem(saveKey, JSON.stringify({ records, muted, kit: $("kit").value }));
+        temporary = false;
       } catch { temporary = true; }
     }
     function unlock() {
