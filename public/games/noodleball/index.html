@@ -8,7 +8,7 @@
   <title>Noodleball • Pocket Arcades</title>
   <link rel="stylesheet" href="./night.css" />
   <main>
-    <canvas
+    <canvas tabindex="-1"
       aria-label="Noodleball. Drag below a bun, hold to catch, release to fill the order before three tears. Wrap the gold peg to split. Aim with arrows and hold Space. T opens the tour. F slows time. M toggles audio. R restarts."
     ></canvas>
     <button id="map" aria-label="Night tour and pause (T)"></button>
@@ -89,7 +89,7 @@
       route.close();
       result.close();
       reset(t);
-      document.activeElement.blur();
+      canvas.focus();
     }
     function openTour() {
       if (route.open) return;
@@ -152,6 +152,7 @@
     byId("resume").onclick = byId("close").onclick = () => route.close();
     byId("restart").onclick = byId("again").onclick = () => choose(ticket);
     byId("advance").onclick = () => choose(destination());
+    route.onclose = () => { if (!result.open) canvas.focus(); };
     result.oncancel = e => { e.preventDefault(); openTour(); };
     const book = readBook();
     let stampedAt, lastMiss;
