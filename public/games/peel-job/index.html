@@ -1341,22 +1341,29 @@
     }
     resize();
   </script>
-  <script type="module">
+  <script>
+    "use strict";
     const bay = ["harbor", "foundry", "spire"][Math.floor(level / 5)];
-    canvas.style.background = "center / cover url(/assets/ingame/peel-job/backdrop-" + bay + ".webp)";
+    if (location.protocol !== "file:")
+      canvas.style.background = "center / cover url(/assets/ingame/peel-job/backdrop-" + bay + ".webp)";
     intro();
     new ResizeObserver(() => {
       resize();
       if (!renderVault) intro();
     }).observe(canvas);
     requestAnimationFrame(frame);
-    try {
-      const { createRenderer } = await import("./renderer.js");
-      renderVault = await createRenderer(canvas, sceneState);
-      canvas.style.background = "";
-    } catch (error) {
-      console.error(error);
-      loadFailed = true;
+  </script>
+  <script src="./vault.min.js"></script>
+  <script>
+    async function loadRenderer() {
+      try {
+        renderVault = await PeelVault.createRenderer(canvas, sceneState);
+        canvas.style.background = "";
+      } catch (error) {
+        console.error(error);
+        loadFailed = true;
+      }
     }
+    loadRenderer();
   </script>
 </html>

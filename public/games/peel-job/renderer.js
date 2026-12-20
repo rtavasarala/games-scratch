@@ -127,6 +127,7 @@ function build(scene, state) {
 }
 
 async function image(name) {
+  if (location.protocol === "file:") return null;
   const img = new Image();
   img.src = "/assets/ingame/peel-job/" + name + ".webp";
   try {
