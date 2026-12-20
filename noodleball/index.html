@@ -1,0 +1,970 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, viewport-fit=cover"
+  />
+  <title>Noodleball • Pocket Arcades</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      height: 100dvh;
+      display: grid;
+      place-items: center;
+      background-color: #10252b;
+      background-image: radial-gradient(
+        circle at bottom,
+        transparent 43%,
+        #234046 44% 48%,
+        transparent 49% 58%,
+        #234046 59% 63%,
+        transparent 64%
+      );
+      background-size: 64px 32px;
+      overflow: hidden;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right)
+        env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+    canvas {
+      display: block;
+      touch-action: none;
+      user-select: none;
+      box-shadow: 0 0 60px #000a;
+      cursor: crosshair;
+    }
+  </style>
+  <canvas
+    aria-label="Noodleball. Drag below a bun, hold to catch, release to serve six before three tears. Wrap the gold peg to split. Aim with arrows and hold Space. M toggles audio. R restarts."
+  ></canvas>
+  <script>
+    "use strict";
+    const canvas = document.querySelector("canvas"),
+      c = canvas.getContext("2d");
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
+      mix = (a, b, t) => a + (b - a) * t;
+    const gold = "#ffcf53",
+      cream = "#fff2cc",
+      ink = "#291526",
+      red = "#ff5747",
+      mint = "#70ebca";
+    let W,
+      H,
+      peg,
+      floor,
+      bowls,
+      rope,
+      buns,
+      fx,
+      served,
+      tears,
+      score,
+      heat,
+      end,
+      waiting,
+      clock = 0,
+      freeze = 0,
+      shake = 0,
+      bell = 0,
+      best = 0,
+      serial,
+      round,
+      shot,
+      previous;
+    let audio,
+      muted = false,
+      pointer = null,
+      aim = 0,
+      keys = new Set();
+    function refreshBest() {
+      try {
+        best = Math.max(
+          best,
+          Number(localStorage.getItem("noodleball.best")) || 0,
+        );
+      } catch {}
+    }
+    refreshBest();
+    function sound(hz, duration = 0.16, to = hz, delay = 0, pan = 0) {
+      if (!audio || muted) return;
+      const o = audio.createOscillator(),
+        g = audio.createGain(),
+        p = audio.createStereoPanner(),
+        t = audio.currentTime + delay;
+      o.type = "triangle";
+      o.frequency.setValueAtTime(hz, t);
+      o.frequency.exponentialRampToValueAtTime(to, t + duration);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.16, t + 0.009);
+      g.gain.exponentialRampToValueAtTime(0.001, t + duration);
+      p.pan.value = pan;
+      o.connect(g).connect(p).connect(audio.destination);
+      o.start(t);
+      o.stop(t + duration);
+    }
+    function unlock() {
+      if (!muted && window.AudioContext) {
+        audio ??= new AudioContext();
+        if (audio.state === "suspended") audio.resume();
+      }
+    }
+    function resize() {
+      const style = getComputedStyle(document.body);
+      const w =
+        document.body.clientWidth -
+        parseFloat(style.paddingLeft) -
+        parseFloat(style.paddingRight);
+      const h =
+        document.body.clientHeight -
+        parseFloat(style.paddingTop) -
+        parseFloat(style.paddingBottom);
+      const scale = Math.min(w / 480, h / 800);
+      const width = clamp(w / scale, 480, 920),
+        height = clamp(h / scale, 800, 1040);
+      const d = Math.min(2, devicePixelRatio) * scale;
+      canvas.width = width * d;
+      canvas.height = height * d;
+      canvas.style.width = width * scale + "px";
+      canvas.style.height = height * scale + "px";
+      c.setTransform(d, 0, 0, d, 0, 0);
+      if (W) {
+        for (const b of buns) {
+          b.x *= width / W;
+          b.y *= height / H;
+        }
+        if (rope) {
+          for (const v of [rope.a, rope.z]) {
+            v.x *= width / W;
+            v.y *= height / H;
+          }
+        }
+      }
+      W = width;
+      H = height;
+      floor = H - 88;
+      peg = { x: W / 2, y: H * 0.58 };
+      bowls = [0.26, 0.74].map((k) => ({ x: k * W, y: 210, pop: 0 }));
+    }
+    function spawn(side, extra = false) {
+      const mass = serial++ % 2 ? 1.55 : 1;
+      buns.push({
+        x: bowls[side].x,
+        y: extra ? 270 : 315,
+        vx: 0,
+        vy: 0,
+        r: mass > 1 ? 34 : 28,
+        mass,
+        squish: 0,
+        span: -1,
+        shot: null,
+        trail: [],
+      });
+    }
+    function next(keepStrand = false) {
+      if (!keepStrand || served >= 6) {
+        rope = null;
+        pointer = null;
+      }
+      heat = 1;
+      buns = [];
+      previous = null;
+      if (served >= 6 || tears >= 3) {
+        end = served >= 6 ? "Order up!" : "Out of dough!";
+        refreshBest();
+        if (score > best) {
+          best = score;
+          try {
+            localStorage.setItem("noodleball.best", best);
+          } catch {}
+        }
+        (served >= 6 ? [520, 660, 780, 1040] : [320, 250, 150]).forEach(
+          (n, i) => sound(n, 0.3, n, i * 0.12),
+        );
+      } else {
+        round++;
+        spawn(round % 2);
+      }
+    }
+    function reset() {
+      fx = [];
+      served = tears = score = serial = shot = freeze = shake = bell = aim = 0;
+      round = -1;
+      end = "";
+      waiting = true;
+      next();
+    }
+    resize();
+    reset();
+    window.onresize = resize;
+    function burst(x, y, color, label = "") {
+      for (let i = 0; i < 15; i++) {
+        const a = i * 2.4,
+          s = 90 + Math.random() * 220;
+        fx.push({
+          x,
+          y,
+          vx: s * Math.cos(a),
+          vy: s * Math.sin(a) - 80,
+          color: i % 2 ? color : cream,
+          life: 0.48,
+        });
+      }
+      if (label) fx.push({ x, y, vx: 0, vy: -64, color, label, life: 0.88 });
+    }
+    const segments = 12;
+    function spring() {
+      return {
+        y: Array(segments + 1).fill(0),
+        v: Array(segments + 1).fill(0),
+        stress: 0,
+      };
+    }
+    function spans() {
+      return rope.hook
+        ? [
+            [rope.a, peg],
+            [peg, rope.z],
+          ]
+        : [[rope.a, rope.z]];
+    }
+    function fraction(b, [a, z]) {
+      return clamp((b.x - a.x) / (z.x - a.x || 1), 0.12, 0.88);
+    }
+    function node(b, line) {
+      return Math.round(segments * fraction(b, line));
+    }
+    function surface(b, line, s) {
+      return mix(line[0].y, line[1].y, fraction(b, line)) + s.y[node(b, line)];
+    }
+    function begin(x, y) {
+      waiting = false;
+      rope = {
+        a: { x, y },
+        z: { x, y },
+        springs: [spring()],
+        hook: false,
+        start: clock,
+        last: clock,
+        travel: 0,
+        loaded: 0,
+      };
+      sound(215, 0.09, 390);
+    }
+    function hook(on) {
+      const old = rope.springs,
+        lines = spans();
+      rope.hook = on;
+      rope.springs = on ? [spring(), spring()] : [spring()];
+      for (const b of buns) {
+        if (b.span < 0) continue;
+        const oldNode = node(b, lines[b.span]);
+        const v = old[b.span].v[oldNode];
+        const rebound = Math.max(0, old[b.span].y[oldNode] * 24 - v * 0.35);
+        b.span = on && b.x < peg.x !== rope.a.x < peg.x ? 1 : 0;
+        const line = spans()[b.span],
+          s = rope.springs[b.span],
+          n = node(b, line);
+        s.y[n] = clamp(b.y + b.r - surface(b, line, s), 0, 65);
+        s.v[n] += v;
+        if (!on) for (let i = 1; i < segments; i++) s.v[i] -= b.mass * rebound;
+      }
+      sound(on ? 710 : 480, 0.15, on ? 1280 : 160);
+      burst(peg.x, peg.y, gold, on ? "SPLIT" : "SLIP");
+    }
+    function move(x, y) {
+      const { a, z } = rope,
+        dy = y - z.y,
+        dt = clock - rope.last;
+      rope.last = clock;
+      rope.travel = Math.max(rope.travel, Math.abs(x - a.x));
+      rope.down = dy > 0 ? (rope.down || 0) * Math.exp(-dt * 10) + dy : 0;
+      z.x = x;
+      z.y = y;
+      const t = (peg.x - a.x) / (x - a.x || 1);
+      if (rope.hook && rope.down > 83 && Math.abs(x - peg.x) > 65) {
+        hook(false);
+        rope.slipped = true;
+      } else if (
+        !rope.hook &&
+        !rope.slipped &&
+        t > 0 &&
+        t < 1 &&
+        Math.abs(mix(a.y, y, t) - peg.y) < 47
+      ) {
+        hook(true);
+        rope.down = 0;
+      }
+    }
+    function fire(b) {
+      const line = spans()[b.span],
+        [a, z] = line,
+        s = rope.springs[b.span],
+        n = node(b, line);
+      const length = Math.hypot(z.x - a.x, z.y - a.y);
+      const slope =
+        (z.y - a.y) / (z.x - a.x || 1) +
+        clamp(
+          ((s.y[n + 1] - s.y[n - 1]) * 6) / (z.x - a.x || 1),
+          -0.065,
+          0.065,
+        );
+      const speed = clamp(
+        855 - length * 0.22 + s.y[n] * 1.6 - s.v[n] * 0.18,
+        660,
+        1060,
+      );
+      return { vx: clamp(slope, -0.8, 0.8) * speed, vy: -speed };
+    }
+    function release() {
+      pointer = null;
+      if (!rope) return;
+      shot++;
+      for (const b of buns) {
+        if (b.span < 0) continue;
+        Object.assign(b, fire(b), { span: -1, squish: 1, shot });
+        burst(b.x, b.y + b.r, gold);
+      }
+      sound(160, 0.22, rope.hook ? 980 : 520);
+      rope = null;
+    }
+    function tear() {
+      burst(W / 2, floor - 30, red, "TEAR!");
+      if (rope)
+        for (const v of [rope.a, rope.z])
+          fx.push({
+            ...v,
+            vx: 0,
+            vy: 750,
+            color: gold,
+            life: 0.55,
+            stick: true,
+          });
+      shake = 10;
+      freeze = 0.065;
+      sound(185, 0.32, 36);
+      tears++;
+      next();
+    }
+    function serve(b, bowl) {
+      const double =
+        previous && previous.shot === b.shot && previous.bowl !== bowl;
+      previous = { shot: b.shot, bowl };
+      const points = 100 * heat * (double ? 2 : 1);
+      score += points;
+      served++;
+      bowl.pop = 1;
+      burst(
+        bowl.x,
+        bowl.y - 15,
+        gold,
+        (double ? "DOUBLE! " : "") + "+" + points,
+      );
+      sound(
+        double ? 1174 : 880,
+        0.36,
+        undefined,
+        0,
+        bowl.x < W / 2 ? -0.8 : 0.8,
+      );
+      sound(1320, 0.2, 1320, 0.08);
+      if (double) {
+        freeze = 0.045;
+        shake = 6;
+        sound(250, 0.07, 70, 0.16);
+        sound(320, 0.07, 90, 0.22);
+      }
+      buns.splice(buns.indexOf(b), 1);
+      if (!buns.length || served >= 6) next(true);
+    }
+    function stretch(dt) {
+      const lines = spans();
+      for (const b of buns) {
+        if (b.span < 0) continue;
+        const line = lines[b.span],
+          n = node(b, line);
+        rope.springs[b.span].v[n] += dt * 5600 * b.mass;
+      }
+      for (const [i, [a, z]] of lines.entries()) {
+        const s = rope.springs[i],
+          length = Math.hypot(a.x - z.x, a.y - z.y);
+        const k = clamp(1450000 / (length + 150), 1200, 5500);
+        for (let j = 1; j < segments; j++) {
+          s.v[j] +=
+            dt * (k * (s.y[j - 1] + s.y[j + 1] - 2 * s.y[j]) - 10 * s.v[j]);
+        }
+        for (let j = 1; j < segments; j++) s.y[j] += dt * s.v[j];
+        s.stress = Math.max(...s.y) / 94 + rope.loaded * 0.13;
+        if (s.stress >= 1) {
+          tear();
+          return false;
+        }
+      }
+      if (buns.some((b) => b.span >= 0)) {
+        rope.loaded += dt;
+        if (clock > (rope.whistle || 0)) {
+          const f =
+            150 + Math.max(...rope.springs.map((s) => s.stress)) ** 2 * 1480;
+          sound(f, 0.09, f * 1.2);
+          rope.whistle = clock + 0.26;
+        }
+      }
+      return true;
+    }
+    function catchBun(b) {
+      if (!rope || rope.travel < 40) return;
+      for (const [i, line] of spans().entries()) {
+        const [a, z] = line,
+          s = rope.springs[i];
+        if (
+          Math.abs(a.x - z.x) < 35 ||
+          b.x < Math.min(a.x, z.x) - 25 ||
+          b.x > Math.max(a.x, z.x) + 25
+        )
+          continue;
+        const gap = surface(b, line, s) - b.y - b.r;
+        if (gap > 7 || gap < -70) continue;
+        b.span = i;
+        b.squish = 1;
+        s.v[node(b, line)] += Math.min(1250, b.vy * 1.5) * b.mass;
+        sound(115, 0.17, 58);
+        burst(b.x, b.y + b.r, gold);
+        return;
+      }
+    }
+    function step(dt) {
+      clock += dt;
+      for (const f of fx) {
+        f.life -= dt;
+        f.x += f.vx * dt;
+        f.y += f.vy * dt;
+        if (!f.label) f.vy += 600 * dt;
+      }
+      fx = fx.filter((f) => f.life > 0);
+      for (const bowl of bowls) bowl.pop = Math.max(0, bowl.pop - dt * 3);
+      bell = Math.max(0, bell - dt);
+      shake = Math.max(0, shake - 45 * dt);
+      if (end || waiting) return;
+      if (pointer === "key" && rope) {
+        aim = clamp(
+          aim + dt * 190 * (keys.has("ArrowDown") - keys.has("ArrowUp")),
+          -170,
+          170,
+        );
+        const direction = keys.has("ArrowRight") - keys.has("ArrowLeft");
+        if (direction) {
+          const center = clamp(buns[0].x, 116, W - 116);
+          rope.a.x = center - 100;
+          const tilt =
+            direction *
+            Math.min(80, (90 * Math.abs(peg.x - center)) / (peg.y - 210));
+          rope.a.y = peg.y + 85 - tilt;
+          move(center + 100, peg.y + 85 + tilt);
+        } else {
+          rope.a.x = 26;
+          rope.a.y = peg.y + 85;
+          move(W - 26, Math.min(floor - 15, peg.y + 85 + aim));
+        }
+      }
+      if (rope && !stretch(dt)) return;
+      for (const b of [...buns]) {
+        b.squish = Math.max(0, b.squish - dt * 5);
+        if (b.span >= 0) {
+          const line = spans()[b.span];
+          b.x = mix(line[0].x, line[1].x, fraction(b, line));
+          b.y = surface(b, line, rope.springs[b.span]) - b.r;
+        } else {
+          b.vy += dt * (b.shot ? 560 : 335);
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+          if (b.x < b.r + 12 || b.x > W - b.r - 12) {
+            b.x = clamp(b.x, b.r + 12, W - b.r - 12);
+            b.vx *= -0.87;
+            sound(300, 0.1, 150);
+          }
+          if (b.vy < 0) {
+            if (!bell && Math.hypot(b.x - peg.x, b.y - 268) < b.r + 34) {
+              bell = 0.65;
+              heat++;
+              burst(peg.x, 260, red, "×" + heat + " HOT!");
+              b.vy = 130;
+              b.vx = (b.x < peg.x ? -1 : 1) * W * 0.34;
+              spawn(b.vx < 0 ? 1 : 0, true);
+              sound(620, 0.32, 1400);
+              shake = 4;
+              freeze = 0.035;
+            } else if (b.y <= 210) {
+              const bowl = bowls.find(
+                (v) => Math.abs(b.x - v.x) < W * 0.112 + 18,
+              );
+              if (bowl) {
+                serve(b, bowl);
+                return;
+              }
+              b.vy = 100;
+              b.y = 211;
+            }
+          } else {
+            b.vx *= Math.exp(-dt * 1.65);
+            catchBun(b);
+          }
+        }
+        if (b.y + b.r > floor) {
+          tear();
+          return;
+        }
+        b.trail.unshift([b.x, b.y]);
+        b.trail.length = Math.min(b.trail.length, 18);
+      }
+    }
+    function point(e) {
+      const r = canvas.getBoundingClientRect();
+      return [
+        clamp(((e.clientX - r.left) * W) / r.width, 14, W - 14),
+        clamp(((e.clientY - r.top) * H) / r.height, 160, floor - 10),
+      ];
+    }
+    canvas.onpointerdown = (e) => {
+      if (pointer !== null) return;
+      const rect = canvas.getBoundingClientRect(),
+        [x, y] = point(e);
+      if (((e.clientY - rect.top) * H) / rect.height < 85) {
+        if (x > W - 78) muted = !muted;
+        else if (x < 78) reset();
+        return;
+      }
+      unlock();
+      if (end) {
+        reset();
+        return;
+      }
+      pointer = e.pointerId;
+      canvas.setPointerCapture(pointer);
+      begin(x, y);
+    };
+    canvas.onpointermove = (e) => {
+      if (e.pointerId === pointer) move(...point(e));
+    };
+    canvas.onlostpointercapture =
+      canvas.onpointercancel =
+      canvas.onpointerup =
+        (e) => {
+          if (e.pointerId === pointer) release();
+        };
+    window.onkeydown = (e) => {
+      const k = e.code;
+      if (
+        ![
+          "Space",
+          "KeyR",
+          "KeyM",
+          "ArrowUp",
+          "ArrowDown",
+          "ArrowLeft",
+          "ArrowRight",
+        ].includes(k)
+      )
+        return;
+      e.preventDefault();
+      if (e.repeat) return;
+      keys.add(k);
+      unlock();
+      if (k === "KeyR") reset();
+      if (k === "KeyM") muted = !muted;
+      if (k === "Space" && pointer === null) {
+        if (end) {
+          reset();
+          return;
+        }
+        pointer = "key";
+        aim = 0;
+        begin(26, peg.y + 85);
+        move(W - 26, peg.y + 85);
+      }
+      if (
+        pointer === "key" &&
+        (k === "ArrowLeft" || k === "ArrowRight") &&
+        rope.hook
+      ) {
+        hook(false);
+        rope.slipped = true;
+      }
+    };
+    window.onkeyup = (e) => {
+      keys.delete(e.code);
+      if (e.code === "Space" && pointer === "key") release();
+    };
+    window.onblur = () => {
+      keys.clear();
+      release();
+    };
+    function paint(fill, stroke, width) {
+      if (fill) {
+        c.fillStyle = fill;
+        c.fill();
+      }
+      if (stroke) {
+        c.lineWidth = width;
+        c.strokeStyle = stroke;
+        c.stroke();
+      }
+    }
+    function oval(x, y, w, h, fill, stroke, width = 3) {
+      c.beginPath();
+      c.ellipse(x, y, w, h, 0, 0, Math.PI * 2);
+      paint(fill, stroke, width);
+    }
+    function box(x, y, w, h, r, fill, stroke, width = 3) {
+      c.beginPath();
+      c.roundRect(x, y, w, h, r);
+      paint(fill, stroke, width);
+    }
+    function path(data, fill, stroke, width = 3) {
+      const p = new Path2D(data);
+      if (fill) {
+        c.fillStyle = fill;
+        c.fill(p);
+      }
+      if (stroke) {
+        c.strokeStyle = stroke;
+        c.lineWidth = width;
+        c.stroke(p);
+      }
+    }
+    function label(str, x, y, size, color = cream, outline = 0) {
+      c.font = "1000 " + size + 'px "Arial Black",Arial,sans-serif';
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      if (outline) {
+        c.strokeStyle = ink;
+        c.lineWidth = outline;
+        c.strokeText(str, x, y);
+      }
+      c.fillStyle = color;
+      c.fillText(str, x, y);
+    }
+    function local(x, y, fn) {
+      c.save();
+      c.translate(x, y);
+      fn();
+      c.restore();
+    }
+    function field() {
+      c.lineCap = c.lineJoin = "round";
+      const g = c.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, "#24142b");
+      g.addColorStop(0.68, "#542336");
+      g.addColorStop(1, "#8f342d");
+      box(0, 0, W, H, 0, g);
+      for (let x = (W / 2) % 32; x < W; x += 32)
+        for (let y = 153; y < floor; y += 32) oval(x, y, 1.6, 1.6, "#ffae7639");
+      for (const x of [0, W]) {
+        local(x, 0, () => {
+          if (x) c.scale(-1, 1);
+          box(0, 0, 11, H, 0, "#8a352e");
+          box(9, 0, 3, H, 0, "#ea8850");
+          for (let i = 0; i < 8; i++) box(2, 168 + i * 76, 5, 24, 3, "#ae5240");
+          if (W > 600) {
+            path("M13 125 H117 Q99 202 13 315 Z", "#a83338", ink, 5);
+            path(
+              "M15 285 Q75 225 99 130 M24 240 Q56 197 69 128",
+              null,
+              "#d95041",
+              6,
+            );
+            box(13, 261, 25, 12, 4, gold, ink, 3);
+          }
+        });
+      }
+      box(0, 0, W, 137, 0, "#221629");
+      box(10, 86, W - 20, 52, 14, "#3c2231", "#99503e", 2);
+      for (let i = 0; i < 6; i++) {
+        const x = W / 2 + (i - 2.5) * 22;
+        oval(
+          x,
+          112,
+          8,
+          8,
+          served > i ? gold : ink,
+          served > i ? cream : "#986052",
+          2,
+        );
+      }
+      label("SERVED  " + served + "/6", W / 2 - 150, 113, 17);
+      label(
+        "TEARS  " + tears + "/3",
+        W / 2 + 150,
+        113,
+        17,
+        tears ? red : cream,
+      );
+      local(W / 2, 47, () => {
+        c.transform(1, 0, -0.15, 1, 0, 0);
+        c.scale(Math.min(1.25, (W - 148) / 350), 1.12);
+        label("NOODLEBALL", 0, 6, 48, "#c23f2b", 9);
+        label("NOODLEBALL", 0, 5, 48, "#ff6940");
+        label("NOODLEBALL", 0, 0, 48, gold);
+      });
+      for (const x of [44, W - 44]) {
+        oval(x, 44, 23, 23, "#492433", "#9e5145", 2);
+        local(x, 44, () => {
+          if (x === 44) {
+            c.beginPath();
+            c.arc(0, 0, 10, -1.9, 3.65);
+            paint(null, cream, 3);
+            path("M-3 -15 L-10 -8 L-1 -5Z", cream);
+          } else {
+            path("M-12 -4 H-7 L0 -10 V10 L-7 4 H-12Z", cream);
+            path(
+              muted
+                ? "M5 -5 L13 5 M13 -5 L5 5"
+                : "M5 -5 Q10 0 5 5 M10 -9 Q19 0 10 9",
+              null,
+              cream,
+              2.5,
+            );
+          }
+        });
+      }
+    }
+    function bowlArt(b) {
+      local(b.x, b.y - Math.sin(b.pop * Math.PI) * 19, () => {
+        c.scale((W * 0.112 + 14) / 84, 1);
+        for (let i = -1; i <= 1; i++)
+          local(i * 34, -21 + 4 * Math.sin(clock * 3 + i), () => {
+            path("M0 0 C-15 -13 10 -19 0 -33", null, "#ffdbac70", 4);
+          });
+        box(-28, 36, 56, 14, 5, "#b83333", ink, 5);
+        path("M-82 -4 Q-68 47 0 45 Q68 47 82 -4Z", "#b82e34", ink, 6);
+        path("M-77 -2 Q-56 41 4 36 Q58 31 77 -2Z", red);
+        for (let j = -2; j <= 2; j++)
+          local(j * 24, 19 - j * j * 2, () => {
+            path("M-7 4 Q0 -9 7 4 M-3 4 Q0 -2 3 4", null, cream, 2);
+          });
+        oval(0, -6, 84, 13, "#d1392d", ink, 5);
+        oval(0, -7, 83, 11, "#fc9c37", cream, 6);
+        path("M-48 -7 Q-28 -15 -10 -7 T28 -7 M33 -7 H48", null, "#fff19a", 4);
+        for (let i = 0; i < 3; i++)
+          oval(-25 + i * 29, -6 + (i % 2) * 4, 6, 3, "#40936c");
+      });
+    }
+    function bellArt() {
+      local(peg.x, 268, () => {
+        c.rotate(Math.sin(bell * 35) * bell * 0.42);
+        oval(0, -41, 9, 10, null, gold, 5);
+        oval(0, 24, 11, 12, gold, ink, 4);
+        path(
+          "M-35 17 Q-26 9 -25 -10 C-25 -48 25 -48 25 -10 Q26 9 35 17 V22 H-35Z",
+          "#e7782d",
+          ink,
+          5,
+        );
+        path("M-31 14 Q-23 6 -22 -11 C-20 -42 19 -42 22 -11 L25 12Z", gold);
+        box(-35, 14, 70, 9, 4, cream, ink, 3);
+        path("M-15 4 Q-1 4 2 -11 C21 -16 13 13 -15 4Z", red, ink, 2);
+        path("M5 -11 L9 -16 L15 -16", null, "#266c50", 4);
+      });
+      label("×" + heat + " HOT", peg.x, 321, 18, heat > 1 ? mint : gold, 6);
+    }
+    function dumpling(b) {
+      for (let i = 0; i < b.trail.length; i += 3) {
+        const [x, y] = b.trail[i];
+        oval(x, y, b.r * (1 - i / 20), b.r * (1 - i / 20), "#ffc0541a");
+      }
+      local(b.x, b.y + (waiting ? Math.sin(clock * 3) * 5 : 0), () => {
+        const scale = b.r / 30;
+        c.scale(scale * (1 + 0.22 * b.squish), scale * (1 - 0.3 * b.squish));
+        c.rotate(clamp(b.vx / 1200, -0.3, 0.3));
+        const heavy = b.mass > 1;
+        path(
+          "M-30 6 Q-32 -10 -14 -21 Q-10 -33 -3 -27 Q3 -35 8 -26 Q16 -29 17 -19 Q32 -8 30 9 C28 36 -29 35 -30 6Z",
+          heavy ? "#ffae67" : "#ffd495",
+          ink,
+          4,
+        );
+        oval(-2, 0, 26, 22, heavy ? "#ffd492" : "#fff5d6");
+        path(
+          "M-12 -23 L-8 -16 M-2 -26 L0 -17 M8 -24 L6 -17",
+          null,
+          "#e9aa6b",
+          3,
+        );
+        for (const i of [-1, 1]) {
+          oval(i * 18, 8, 6, 3, "#ff907c");
+          if (b.squish > 0.25) path("M" + (i * 11 - 4) + " 2 h8", null, ink, 3);
+          else oval(i * 11, 1, 3.1, 5, ink);
+          if (heavy) path("M" + i * 15 + " -9 l" + -i * 7 + " 3", null, ink, 3);
+        }
+        if (b.span >= 0 || b.vy < 0) oval(0, 8, 4, 5, ink);
+        else path("M-4 6 Q0 12 4 6", null, ink, 2.6);
+      });
+    }
+    function noodle() {
+      if (!rope) return;
+      for (const b of buns)
+        if (b.span >= 0) {
+          const { vx, vy } = fire(b);
+          for (let t = 0.065; t < 0.8; t += 0.062) {
+            const y = b.y + vy * t + 280 * t * t;
+            if (y < 210) break;
+            oval(b.x + vx * t, y, 3, 3, "#fff4bda6");
+          }
+        }
+      for (const v of [rope.a, rope.z])
+        local(v.x, v.y, () => {
+          c.rotate(v.x < W / 2 ? -0.12 : 0.12);
+          path("M0 0 L-4 130", null, ink, 15);
+          path("M0 0 L-4 130", null, "#ec9a54", 10);
+          box(-7, 85, 10, 45, 2, red);
+          box(-7, 91, 10, 6, 0, gold);
+        });
+      spans().forEach(([a, z], i) => {
+        const s = rope.springs[i];
+        c.beginPath();
+        s.y.forEach((y, j) =>
+          c.lineTo(
+            mix(a.x, z.x, j / segments),
+            mix(a.y, z.y, j / segments) + y,
+          ),
+        );
+        paint(null, ink, 16);
+        paint(null, s.stress > 0.66 ? red : "#f08526", 11);
+        paint(null, gold, 6);
+        paint(null, cream, 2);
+        if (s.stress > 0.58)
+          for (let j = 1; j < segments; j++) {
+            if (Math.abs(j - 6) > (s.stress - 0.58) * 15) continue;
+            local(
+              mix(a.x, z.x, j / segments),
+              mix(a.y, z.y, j / segments) + s.y[j],
+              () => path("M-4 -9 L1 0 L-3 9", null, cream, 3),
+            );
+          }
+      });
+      for (const v of [rope.a, rope.z]) oval(v.x, v.y, 10, 10, cream, ink, 3);
+    }
+    function broth() {
+      box(0, floor, W, H - floor, 0, "#ae3c31");
+      for (let i = 0; i < W + 40; i += 40) {
+        oval(
+          i,
+          floor,
+          26,
+          8 + 4 * Math.sin(i + clock * 4),
+          "#ae3c31",
+          "#ff9852",
+          4,
+        );
+      }
+      box(0, floor + 3, W, H - floor, 0, "#ae3c31");
+      for (let i = 0; i < 14; i++) {
+        const x = (i * 73) % W,
+          y = floor + 14 + 4 * Math.sin(i + clock * 3);
+        oval(x, y, 10, 3, "#f4693f");
+      }
+      box(0, H - 62, W, 62, 0, ink);
+      label(String(score).padStart(5, "0"), 78, H - 30, 27, gold);
+      label("BEST  " + best, W - 78, H - 30, 17);
+      label("★  ×" + heat + "  ★", W / 2, H - 30, 20, mint);
+    }
+    function guide() {
+      if (waiting) {
+        const y = peg.y + 86;
+        c.setLineDash([9, 12]);
+        path("M55 " + y + " H" + (W - 55), null, gold, 6);
+        c.setLineDash([]);
+        oval(55, y, 9, 9, gold);
+        local(W - 55, y, () => path("M-14 -12 L0 0 L-14 12", null, gold, 6));
+        oval(
+          mix(55, W - 55, (clock * 0.55) % 1),
+          y,
+          15,
+          15,
+          "#fff3c449",
+          cream,
+          3,
+        );
+        label("DRAG UNDER THE BUN", peg.x, y + 48, 23, gold, 5);
+        label("Hold to catch  •  Release to serve", peg.x, y + 78, 18);
+        label(
+          matchMedia("(pointer: coarse)").matches || W < 520
+            ? "Tilt toward the chili for an extra bun"
+            : "SPACE hold   /   ← → aim   /   ↑ wrap",
+          peg.x,
+          y + 106,
+          15,
+          "#ecac90",
+        );
+      } else if (!end) {
+        const loaded = buns.some((b) => b.span >= 0);
+        const note = loaded
+          ? rope.hook
+            ? "Flick down to slip the peg"
+            : "Tilt toward the chili for an extra bun"
+          : buns.length > 1
+            ? "Draw through the peg to split"
+            : !rope
+              ? "Catch it before the broth!"
+              : "";
+        label(note, peg.x, floor - 38, 19, cream, 6);
+      }
+    }
+    function draw() {
+      c.save();
+      c.translate(Math.sin(clock * 151) * shake, Math.cos(clock * 122) * shake);
+      field();
+      bowls.forEach(bowlArt);
+      bellArt();
+      oval(peg.x, peg.y + 6, 22, 22, ink);
+      oval(peg.x, peg.y, 22, 22, "#ab5128", ink, 4);
+      oval(peg.x, peg.y - 3, 19, 19, gold, "#ffeaa7");
+      label("★", peg.x, peg.y - 2, 23, "#a84a2a");
+      if (waiting) label("WRAP TO SPLIT", peg.x, peg.y + 36, 14, "#fcb983");
+      guide();
+      noodle();
+      buns.forEach(dumpling);
+      broth();
+      for (const f of fx) {
+        c.globalAlpha = clamp(f.life * 4, 0, 1);
+        if (f.label) label(f.label, f.x, f.y, 24, f.color, 6);
+        else
+          local(f.x, f.y, () => {
+            c.rotate(f.life * 8);
+            box(-3, -5, 6, f.stick ? 120 : 10, 2, f.color);
+          });
+      }
+      c.globalAlpha = 1;
+      if (end) {
+        box(0, 140, W, H - 202, 0, "#211222aa");
+        box(peg.x - 190, H / 2 - 111, 380, 222, 24, "#452033", gold, 4);
+        label(end, peg.x, H / 2 - 58, 39, gold);
+        label(
+          served + " served   •   " + score + " points",
+          peg.x,
+          H / 2 - 2,
+          21,
+        );
+        box(peg.x - 132, H / 2 + 31, 264, 52, 26, red);
+        label("PLAY AGAIN", peg.x, H / 2 + 58, 21);
+      }
+      c.restore();
+    }
+    let lastTime = performance.now();
+    function frame(now) {
+      let dt = clamp((now - lastTime) / 1000, 0, 1 / 30);
+      lastTime = now;
+      if (freeze > 0) freeze -= dt;
+      else
+        while (dt > 0) {
+          const h = Math.min(dt, 1 / 120);
+          step(h);
+          dt -= h;
+        }
+      draw();
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</html>
