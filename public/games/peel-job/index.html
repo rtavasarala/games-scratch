@@ -1038,6 +1038,11 @@
     $("reset").onclick = start;
     let last = performance.now();
     function frame(now) {
+      if (window.frameElement?.inert) {
+        last = now;
+        requestAnimationFrame(frame);
+        return;
+      }
       const dt = Math.min(0.033, (now - last) / 1000);
       last = now;
       if (!ended && !$("guide").open && !document.hidden) {

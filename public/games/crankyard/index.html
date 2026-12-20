@@ -1285,6 +1285,11 @@
     };
     let last;
     function frame(now) {
+      if (window.frameElement?.inert) {
+        last = now;
+        requestAnimationFrame(frame);
+        return;
+      }
       let dt = Math.min(0.04, (now - (last ?? now)) / 1000);
       last = now;
       while (dt > 0 && !finished && !$("manual").open) {

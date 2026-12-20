@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fff1cd">
+  <meta name="description" content="Three physics toys for touch or mouse. Serve dumplings, steal stickers or wind up a clockwork derby.">
+  <title>Pocket Arcades</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <header>
+    <button id="games" aria-haspopup="dialog" aria-controls="games-menu" aria-expanded="false">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M0 0h7v7H0zM9 0h7v7H9zM0 9h7v7H0zM9 9h7v7H9z"/>
+      </svg>
+      Games
+    </button>
+    <h1>Pocket Arcades</h1>
+    <span id="number"></span>
+  </header>
+  <main>
+    <noscript>Enable JavaScript to play Pocket Arcades.</noscript>
+  </main>
+  <dialog id="games-menu" aria-label="Games">
+    <div class="heading">Pick a game <button id="close" aria-label="Close games menu">×</button></div>
+    <nav aria-label="Games"></nav>
+  </dialog>
+  <template id="card">
+    <a>
+      <img alt="" width="96" height="64">
+      <span><strong></strong><small></small></span>
+    </a>
+  </template>
+</body>
+</html>
