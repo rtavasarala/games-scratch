@@ -1,0 +1,98 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+
+const source = name => readFileSync(new URL(name, import.meta.url), "utf8");
+const logic = source("tour.js");
+const game = source("index.html").split("<script>")[1].split("</script>")[0];
+
+function simulate(width, height, commands) {
+  const element = {
+    style: { setProperty() {} }, getContext() { return { setTransform() {} }; }, showModal() {}, setAttribute() {},
+    clientWidth: width, clientHeight: height,
+  };
+  return runInNewContext(logic + "\n" + game + "\n" + commands, {
+    window: {}, document: { body: element, querySelector: () => element, getElementById: () => element },
+    devicePixelRatio: 1, matchMedia: () => ({ matches: true }),
+    getComputedStyle: () => new Proxy({}, { get: () => "0px" }),
+    requestAnimationFrame() {}, performance, assert,
+  });
+}
+
+test("campaign unlocks and stars survive replay, but not a failed or interrupted order", () => {
+  let save;
+  runInNewContext(logic + `
+    const book = readBook();
+    for (const t of tour) {
+      assert.equal(unlocked(book), t.index);
+      assert.equal(stamp(book, t, t.quota - 1, 0, t.goal), 0);
+      assert.equal(stamp(book, t, 0, 3, 0), 0);
+      assert.equal(unlocked(book), t.index);
+      assert.equal(stamp(book, t, t.quota, 1, t.goal - 1), 1);
+      assert.equal(stamp(book, t, t.quota, 0, t.goal - 1), 2);
+      assert.equal(stamp(book, t, t.quota, 1, t.goal), 2);
+      assert.equal(stamp(book, t, t.quota, 0, t.goal), 3);
+      stamp(book, t, t.quota, 1, 1);
+      assert.equal(record(readBook(), t).stars, 3);
+      assert.equal(record(readBook(), t).score, t.goal);
+    }
+  `, { assert, localStorage: { getItem: () => save, setItem: (_, value) => save = value } });
+});
+
+test("daily resets at UTC midnight, never unlocks tour; unavailable storage keeps session records", () => {
+  runInNewContext(logic + `
+    const a = dailyOrder(new Date("2026-12-19T23:59:59Z"));
+    const b = dailyOrder(new Date("2026-12-20T00:00:00Z"));
+    const book = readBook();
+    stamp(book, a, a.quota, 0, a.goal);
+    assert.equal(record(book, a).stars, 3);
+    assert.equal(record(book, b).stars, 0);
+    assert.equal(unlocked(book), 0);
+  `, { assert });
+});
+
+for (const [w, h] of [[1280, 665], [390, 789], [844, 335]]) {
+  test(w + "px: straight keyboard sling completes first stop; focus and retry reset", () => {
+    simulate(w, h, `
+      for (let i = 0; i < 3; i++) {
+        begin(26, peg.y + 85);
+        move(W - 26, peg.y + 85);
+        for (let j = 0; buns[0].span < 0 && j < 150; j++) step(tick);
+        assert.equal(buns[0].span, 0);
+        if (!i) { focusTime(); assert.equal(energy, 0); }
+        for (let j = 0; j < 92; j++) step(tick);
+        release();
+        for (let j = 0; j < 140 && served === i; j++) step(tick);
+        assert.equal(served, i + 1);
+      }
+      assert.equal(energy, 3);
+      assert.equal(stars, 3);
+      assert.equal(destination(), tour[1]);
+      reset();
+      assert.equal(streak, 0);
+      assert.equal(score, 0);
+      begin(0, 0);
+      for (let j = 0; j < 700; j++) step(tick);
+      assert.equal(tears, 3);
+      assert.equal(destination(), tour[0]);
+    `);
+  });
+
+  test(w + "px: all stages spawn, move and reject closed targets", () => {
+    simulate(w, h, `
+      for (const t of [...tour, dailyOrder()]) {
+        reset(t);
+        assert.equal(buns.length, t.pairs ? 2 : 1);
+        for (const time of [0, 1.5, 2.5, 3.4]) {
+          runTime = time;
+          updateKitchen();
+          bowls.forEach((b, i) => {
+            assert.ok(b.x > 0 && b.x < W);
+            assert.equal(!!target(b), !t.lids || Math.floor(time / t.lids) % 2 === i);
+          });
+        }
+      }
+    `);
+  });
+}
