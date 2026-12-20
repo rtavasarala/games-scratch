@@ -1,5 +1,5 @@
 import * as T from "./three/three.webgpu.min.js";
-import { batch, box, glow, group, lathe, mesh, oval, ring, standard, tau, unlit } from "./studio.js";
+import { batch, box, glow, group, lathe, mesh, oval, place, randomSource, ring, standard, tau, unlit } from "./studio.js";
 
 function dumpling(parent, m) {
   const body = group(parent);
@@ -35,7 +35,35 @@ function dumpling(parent, m) {
   };
 }
 
-function bowl(parent, m) {
+// Sample a rising density field in back-to-front slices, so the broth and
+// toppings occlude steam behind them without a full-screen volume pass.
+function steamVolume() {
+  const { positionLocal, texture3D, vec3, smoothstep, uniform, sin } = T.TSL;
+  const random = randomSource(714);
+  const size = 16;
+  const noise = new T.Data3DTexture(Uint8Array.from({ length: size ** 3 }, () => random() * 255), size, size, size);
+  noise.format = T.RedFormat;
+  noise.wrapS = noise.wrapT = noise.wrapR = T.RepeatWrapping;
+  noise.minFilter = noise.magFilter = T.LinearFilter;
+  noise.needsUpdate = true;
+  const vertices = [];
+  for (let z = -36; z <= 36; z += 8)
+    vertices.push(-82, 0, z, 82, 0, z, 82, 96, z, -82, 0, z, 82, 96, z, -82, 96, z);
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+  const time = uniform(0);
+  const { x, y, z } = positionLocal;
+  const drift = sin(y.mul(0.085).sub(time.mul(2)).add(z.mul(0.05))).mul(9);
+  const p = vec3(x.add(drift), y.sub(time.mul(41)), z).mul(0.003);
+  const density = texture3D(noise, p).r.mul(0.72).add(texture3D(noise, p.mul(2.8)).r.mul(0.28));
+  const rim = vec3(x.div(80), y.div(96), z.div(42)).length();
+  const fade = smoothstep(0, 18, y).mul(smoothstep(0.25, 1, rim).oneMinus());
+  const material = new T.MeshBasicNodeMaterial({ color: 0xffedd9, transparent: true, depthWrite: false });
+  material.opacityNode = smoothstep(0.31, 0.81, density).mul(fade).mul(0.17);
+  return { geometry, material, time };
+}
+
+function bowl(parent, m, vapor) {
   const body = group(parent);
   lathe(body, m.ceramic, [[0,-47],[31,-47],[32,-42],[46,-38],[56,-34],[65,-29],
     [72,-23],[77,-16],[81,-8],[83,-2],[82,1],[78,1],[76,-6],[72,-14],[63,-22],[50,-31],[0,-32]]);
@@ -58,8 +86,7 @@ function bowl(parent, m) {
   oval(lid, m.dark, 0, 1, 0, 85, 25, 85);
   ring(lid, m.gold, 83, 4, 0, 2, 0, true);
   oval(lid, m.gold, 0, 30, 0, 14, 9, 14);
-  const steam = Array.from({ length: 20 }, () =>
-    glow(body, m.halo, 0xffead6, 40, 0.22));
+  const steam = place(body, new T.Mesh(vapor.geometry, vapor.material));
   return (b, radius, open, time, reduced) => {
     body.scale.set(radius / 83, 1, Math.min(1, radius / 83));
     body.position.set(b.x, -b.y + (reduced ? 0 : 12 * Math.sin(Math.PI * b.pop)), 0);
@@ -67,14 +94,7 @@ function bowl(parent, m) {
     lid.visible = !open;
     broth.visible = open;
     broth.rotation.y = Math.sin(time * 0.7) * 0.21;
-    steam.forEach((p, i) => {
-      p.visible = open;
-      const t = (time * 0.58 + i * 0.37) % 1;
-      p.position.set((i % 3 - 1) * 38 + Math.sin(t * 7 + i % 3) * 10,
-        t * 76 + 5, Math.sin(i * 9) * 25);
-      p.scale.set(32 + t * 40, 47 + t * 32, 1);
-      p.material.opacity = Math.sin(t * Math.PI) * 0.145;
-    });
+    steam.visible = open;
   };
 }
 
@@ -133,7 +153,8 @@ function bellModel(parent, m) {
 }
 
 export function kitchen(root, m) {
-  const bowls = [bowl(root, m), bowl(root, m)];
+  const vapor = steamVolume();
+  const bowls = [bowl(root, m, vapor), bowl(root, m, vapor)];
   const buns = Array.from({ length: 4 }, () => dumpling(root, m));
   const strands = [strand(root, m), strand(root, m)];
   const sticks = [chopstick(root, m, -1), chopstick(root, m, 1)];
@@ -168,6 +189,7 @@ export function kitchen(root, m) {
 
   return s => {
     const t = s.time;
+    vapor.time.value = t;
     m.broth.normalMap.offset.set(t * 0.017, t * 0.04);
     bowls.forEach((update, i) => update(s.bowls[i], s.W * 0.112 + 14, s.open[i], t, s.reduced));
     buns.forEach((update, i) => update(s.buns[i], t, s.waiting, s.reduced));
