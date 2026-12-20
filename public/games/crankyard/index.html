@@ -1424,6 +1424,78 @@
       }
       ctx.restore();
     }
+    function skyline() {
+      const t = calm ? 0 : time;
+      const { sky, base, light } = district;
+      const dusk = ctx.createLinearGradient(0, 20, 0, 544);
+      dusk.addColorStop(0, sky);
+      dusk.addColorStop(.36, stage < 8 ? light : "#6459a3");
+      dusk.addColorStop(.78, base);
+      box(21, 21, 638, 528, 22, dusk, light, 4);
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(24, 24, 632, 522, 20);
+      ctx.clip();
+      if (stage < 8) {
+        glow(519, 154, 161, "#fff4b9ab");
+        circle(519, 154, 63, "#ffdda0");
+        for (let y = 164; y < 221; y += 12)
+          line([450, y, 590, y], light, (y-150)/8);
+        for (let i = 0; i < 12; i++) {
+          const x = (i * 131 + t * 9) % 850 - 150;
+          box(x, 72 + (i*31)%112, 40 + (i*43)%92, 6, 3, "#fff2c23b");
+        }
+        for (let i = 0; i < 26; i++) {
+          const h = 60 + (i*61)%100;
+          box(i*27, 315-h, 31, h, 0, sky + "c2");
+          for (let j = 0; j < 4; j++)
+            box(i*27+7, 325-h+j*10, 12, 4, 0, "#ffcc7455");
+        }
+        if (stage < 4) {
+          for (const side of [1,-1]) {
+            ctx.save();
+            ctx.translate(side === 1 ? 95 : 587, side === 1 ? 160 : 190);
+            ctx.scale(side, 1);
+            line([-22,130,0,0,22,130,-22,130], base, 11);
+            line([-46,0,132,-50,-46,-17,-46,0,132,-50], base, 6);
+            line([0,0,0,-55,85,-40], base, 4);
+            line([116,-45,116,14], base, 3);
+            box(92,14,48,30,2,base);
+            ctx.restore();
+          }
+          box(20, 288, 650, 270, 0, base);
+          for (let i = 0; i < 80; i++)
+            box((i*73+t*16)%720-45, 292+(i*19)%250, 15+i%45, 3, 2, "#ef98a43b");
+        } else {
+          for (let i = 0; i < 6; i++) {
+            const x = 53 + i*116, y = 108 + (47*i)%91;
+            for (let j = 0; j < 5; j++) {
+              const rise = (j*23 + t*33)%115;
+              circle(x+rise*.55,y-rise,12+rise*.17,"#56264259");
+            }
+            box(x-14,y,28,255,4,base);
+            for (let j = 0; j < 3; j++) box(x-18,y+j*17,36,8,2,sky);
+          }
+          box(20, 309, 650, 260, 0, base);
+          for (let i = 0; i < 60; i++)
+            circle(34+(i*83)%610, 550-(i*39+t*53)%240, i%3+1, light);
+        }
+      } else {
+        for (let i = 0; i < 110; i++)
+          circle(30+(i*101)%622, 30+(i*71)%480, 1.4+.75*Math.sin(i+t*3), milk);
+        ctx.translate(501, 181);
+        ctx.rotate(-.33);
+        glow(0,0,174,"#70beff88");
+        circle(0,0,84,"#be9bee");
+        circle(17,13,65,"#705bb6");
+        ctx.beginPath();
+        ctx.ellipse(0,0,146,22,0,0,Math.PI);
+        fill(null, light, 13);
+        ctx.rotate(.33);
+        circle(-210,690,515,base,light,7);
+      }
+      ctx.restore();
+    }
     function gadgets() {
       if (level.wind) {
         const direction = Math.sign(breeze());
@@ -1460,11 +1532,7 @@
     function field() {
       box(-20, -20, 720, 610, 0, district.base);
       box(10, 10, 660, 550, 28, "#322542", ink, 5);
-      const felt = ctx.createRadialGradient(340, 255, 60, 340, 255, 400);
-      felt.addColorStop(0, "#614071");
-      felt.addColorStop(1, "#241a3d");
-      box(21, 21, 638, 528, 22, felt, "#806089", 5);
-
+      skyline();
       for (const [x, y, radius] of [[94, 386, 66], [494, 431, 80]]) {
         ctx.save();
         ctx.translate(x, y);
