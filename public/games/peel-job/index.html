@@ -317,6 +317,26 @@
     #receipt .row:last-child { border-top:1px dashed; font-size:18px; }
     #receipt b { color:inherit; }
     #summary { margin:12px 0 6px; }
+    @media (max-height:510px) and (min-width:560px) {
+      #result[open] {
+        display:grid;
+        width:min(660px,94vw);
+        grid-template-columns:1fr 1fr;
+        grid-template-areas:"grade next" "title next" "receipt again" "receipt map" "stars map" "summary summary";
+        gap:6px 18px;
+        align-items:center;
+        padding:14px 18px;
+      }
+      #grade { grid-area:grade; font-size:12px; }
+      #result h2 { grid-area:title; font-size:27px; margin:2px 0 6px; }
+      #receipt { grid-area:receipt; margin:0; padding:5px 10px; line-height:1.35; }
+      #medals { grid-area:stars; font-size:20px; }
+      #summary { grid-area:summary; font-size:14px; margin:0; }
+      #result button { margin:0; height:42px; }
+      #next { grid-area:next; }
+      #again { grid-area:again; }
+      #map { grid-area:map; }
+    }
   </style>
   <main>
     <header>
