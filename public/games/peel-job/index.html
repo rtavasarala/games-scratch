@@ -242,6 +242,37 @@
         font-size: 30px;
       }
     }
+    #contract { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    #jobs { font: bold 14px monospace; color:var(--mint); height:38px; }
+    #objective { font-size:clamp(13px,1.5vw,19px); text-align:right; font-weight:900; }
+    #route { width:min(450px,94vw); padding:18px; }
+    dialog { touch-action:pan-y; max-height:92dvh; overflow:auto; }
+    dialog small { display:block; }
+    #board { max-height:57dvh; overflow:auto; padding:0 4px 8px; }
+    #board button { display:flex; align-items:center; justify-content:space-between; margin-top:6px; font-size:14px; }
+    #board span, #total, #medals { color:#ffdb59; font:bold 14px monospace; }
+    #board button:disabled { opacity:.52; cursor:default; }
+    #board button[aria-current] { border-color:var(--mint); }
+    h3 { text-transform:uppercase; font:900 14px monospace; letter-spacing:2px; }
+    #medals { font-size:30px; letter-spacing:5px; }
+    #result h2 { font-size:36px; margin:12px 0; }
+    #route h2 { font-size:30px; }
+    #contract { flex:none; }
+    @media (max-aspect-ratio:4/5) {
+      #loot { position:static; order:3; width:100%; justify-content:center; }
+      header { height:auto; row-gap:5px; }
+      #jobs { font-size:12px; padding:0 7px; white-space:nowrap; }
+      #contract { flex-wrap:wrap; justify-content:center; }
+      #objective { text-align:center; }
+      main { gap:9px; }
+      footer { gap:8px; }
+    }
+    @media (max-height:510px) {
+      #jobs { height:30px; }
+      #hint { font-size:13px; margin:0; }
+      #status { display:inline; font-size:11px; }
+      #guide { padding:14px; font-size:14px; }
+    }
   </style>
   <main>
     <header>
@@ -260,6 +291,10 @@
         <button id="help" aria-label="How to play" title="How to play">?</button>
       </nav>
     </header>
+    <div id="contract">
+      <button id="jobs" aria-label="Job board"></button>
+      <div id="objective"></div>
+    </div>
     <section>
       <canvas
         aria-label="Vault. Press 1 for Magnet, 2 for Bounce or 3 for Stick. Arrow keys select an object, Enter places, Space banks."
@@ -276,18 +311,16 @@
   <dialog id="guide">
     <h2>THE <b>JOB</b></h2>
     <p>
-      Steal one coin to win. Get the gold bar over the divider for the crown. Close the hatch to keep what's
-      inside.
+      Move MAGNET to the van. Coins lock in on arrival. Meet the quota, then close the hatch.
+      For gold jobs, drop BOUNCE on the left floor to vault the divider. Bank while the bar is inside!
     </p>
     <p>
-      <b>1 · MAGNET</b> pulls metal.<br /><b>2 · BOUNCE</b> kicks on contact.<br /><b>3 · STICK</b> glues
-      the next thing it touches until peeled. Glue beats bounce.
+      <b>1 · MAGNET</b> pulls metal. <b>2 · BOUNCE</b> launches on impact.
+      <b>3 · STICK</b> bonds two objects. Tag the drone with STICK to jam red scanners or disable a lock.
+      Two stickers per object. Drag or tap twice.
     </p>
-    <p>
-      Drag or tap a sticker, then its new home. Even the drone, coins and floor work. Two per object.
-      Peeling slows time until move three starts a two-second lockdown. Bank before it shuts!
-      Drop BOUNCE on the left, middle or right of the floor to aim the launch.
-    </p>
+    <p>Peeling slows time. First placement starts the clock. Move three triggers a two-second lockdown.
+      Earn a star for the job, another for all coins, and a third for all coins plus gold.</p>
     <p>Keys: 1–3, arrows, A/D to aim on the floor, Enter to place, Esc to cancel, Space to bank, R to retry.</p>
     <button class="action">Got it</button>
   </dialog>
@@ -295,8 +328,17 @@
     <small id="grade"></small>
     <h2 id="verdict"></h2>
     <p id="summary"></p>
-    <button class="action">Another job &nbsp; ↻</button>
+    <div id="medals"></div>
+    <button class="action" id="next"></button>
+    <button id="again">Retry job</button>
+    <button id="map">Job board</button>
   </dialog>
+  <dialog id="route">
+    <div class="row"><h2>JOB <b>BOARD</b></h2><span id="total"></span></div>
+    <div id="board"></div>
+    <button id="back">Back</button>
+  </dialog>
+  <script src="./campaign.js"></script>
   <script>
     "use strict";
     const $ = (id) => document.getElementById(id);
@@ -325,14 +367,10 @@
       coins,
       bar,
       rules,
-      metal;
+      metal, bumpers;
     let held, target, pointer, moves, clock, remaining, freeze, shake, dust, load, ended, glue, elapsed;
     let audio,
-      muted = false,
-      best = 0;
-    try {
-      best = Number(localStorage.getItem("peelJob.best")) || 0;
-    } catch {}
+      muted = false;
     function unlock() {
       if (!window.AudioContext) return;
       audio ??= new AudioContext();
@@ -365,7 +403,7 @@
           oldW = W,
           oldF = F;
         const state = old && {
-          moves,
+          moves, clockTime: runTime, elapsed,
           remaining,
           clock,
           aim,
@@ -382,6 +420,9 @@
           moves = state.moves;
           remaining = state.remaining;
           clock = state.clock;
+          elapsed = state.elapsed;
+          runTime = state.clockTime;
+          fixtures();
           aim = state.aim;
           rules.forEach((r, i) => (r.host = objects[state.hosts[i]]));
           for (const a of metal) {
@@ -390,6 +431,8 @@
             a.y = (prev.y * F) / oldF;
             a.vx = prev.vx;
             a.vy = prev.vy;
+            a.inside = prev.inside;
+            a.secured = prev.secured;
             a.spin = prev.spin;
             a.angle = prev.angle;
           }
@@ -410,7 +453,18 @@
       $("guide").close();
       down = held = target = pointer = glue = null;
       carry = aim = moves = clock = freeze = shake = load = elapsed = 0;
+      job = jobs[level];
+      district = districts[Math.floor(level / 5)];
+      runTime = 0;
+      deadline = job.limit || Infinity;
       remaining = 2;
+      $("jobs").textContent = "☰  " + number(level) + " / " + job.name.toUpperCase();
+      $("objective").textContent = [
+        job.quota + (job.quota === 1 ? " coin" : " coins") + (job.gold ? " + gold" : ""),
+        job.jammer ? "Jam drone" : job.scan ? "Scan gate" : "",
+        job.limit ? job.limit + "s" : "",
+      ].filter(Boolean).join("  ·  ");
+      previousHud = "";
       ended = false;
       dust = [];
       const box = (name, x, y, w, h) => ({ name, x, y, w, h });
@@ -427,7 +481,7 @@
         angle: 0,
       });
       safe = box("Safe", W * 0.175, compact ? 285 : 163, compact ? 157 : 184, 164);
-      van = box("Van", W * 0.49, F - 57, compact ? 186 : 232, 114);
+      van = box("Van", W * job.dock, F - 57, compact ? 186 : 232, 114);
       floor = box("Floor", W / 2, F + 36, W, 72);
       divider = box("Divider", W * 0.738, F - 85, 36, 170);
       walls = [
@@ -440,77 +494,82 @@
         body("Coin " + (i + 1), safe.x + safe.w / 2 + 17, safe.y + (i - 2) * 31, 15),
       );
       bar = body("Gold bar", W * 0.87, F - 23, 22, 1.75);
+      if (job.belt) safe.y += compact ? 116 : 48;
+      if (job.shuttle) safe.y -= compact ? 75 : 32;
+      coins.forEach((a,i) => a.y = safe.y + (i - 2) * 31);
+      bumpers = [];
+      if (job.travel || job.belt) {
+        const positions = job.travel ? [[.61,.34], [.52,.51]] : [[.43,.41]];
+        for (const [x,y] of positions)
+          bumpers.push(box("Buffer " + (bumpers.length + 1), W*x, F*y, compact ? 60 : 84, 22));
+      }
       metal = [...coins, bar, drone];
-      objects = [van, safe, floor, divider, drone, bar, ...coins, ...walls];
+      objects = [van, safe, floor, divider, drone, bar, ...coins, ...walls, ...bumpers];
       rules = [
         { name: "MAGNET", color: mint, host: safe },
         { name: "BOUNCE", color: pink, host: divider },
         { name: "STICK", color: "#c4aeff", host: walls[0] },
       ];
+      fixtures();
+      spots();
       hud();
     }
     let previousHud = "";
+    function locked() {
+      return !has(drone, 2) && (job.jammer || (job.scan && clock % job.scan < job.scan * .55));
+    }
+    function ready() {
+      return coins.filter(o => o.inside).length >= job.quota && (!job.gold || bar.inside) && !locked();
+    }
     function hud() {
-      const state = [
-        moves,
-        remaining.toFixed(1),
-        held?.name,
-        target?.name,
-        held && target === floor && aimName(),
-        bar.inside,
-        coins.filter((o) => o.inside).length,
-      ].join(":");
+      const amount = coins.filter(o => o.inside).length;
+      const time = Math.min(deadline - runTime, moves >= 3 ? remaining : Infinity);
+      const state = [moves, time.toFixed(1), held?.name, target?.name, aimName(), bar.inside,
+        amount, locked(), has(drone, 2)].join(":");
       if (previousHud === state) return;
       previousHud = state;
-      const amount = coins.filter((o) => o.inside).length;
       $("count").textContent = amount + " / 5";
-      $("bank").disabled = !amount && !bar.inside;
+      $("bank").disabled = !ready();
+      $("bank").textContent = locked() ? "Hatch locked" : "Close hatch →";
       $("bar").style.color = bar.inside ? gold : "";
-      $("status").textContent =
-        moves >= 3
-          ? "LOCKDOWN  /  " + remaining.toFixed(1) + " s"
-          : held
-            ? "PEELED  /  " + held.name
-            : "ALARM  /  " + moves + " OF 3";
-      $("hint").textContent = held
-        ? target
-          ? held === rules[1] && target === floor ? "Aim: " + aimName() : "Place on " + target.name
-          : "Choose an object or surface."
-        : moves >= 3
-          ? "Close the hatch before the shutter drops!"
-          : bar.inside
-            ? "Crown aboard! Close the hatch."
-            : !moves
-              ? "Drag MAGNET to the van or tap both."
-              : amount
-                ? has(floor, 1) ? "Time the hatch to catch the bar!" : "Bank now or aim BOUNCE on the floor."
-                : "Get a coin into the van, then close the hatch.";
+      $("status").textContent = (moves >= 3 ? "LOCKDOWN" : district.name.toUpperCase() + " / " + moves + " OF 3") +
+        (Number.isFinite(time) ? " • " + Math.max(0,time).toFixed(1) + "s" : "");
+      let hint = "Drag MAGNET to the van or tap both.";
+      if (held) {
+        hint = !target ? "Choose an object or surface." :
+          held === rules[1] && target === floor ? "Aim: " + aimName() : "Place on " + target.name;
+      } else if (job.jammer && locked()) hint = "Tag the drone with STICK to jam its lock.";
+      else if (!has(van, 0) && amount < job.quota) hint = "Move MAGNET to the van.";
+      else if (amount < job.quota) hint = "Collect " + (job.quota - amount) + " more in the van.";
+      else if (job.gold && !bar.inside)
+        hint = has(floor, 1) ? "Bank as the gold lands!" : "Put BOUNCE on the left floor for gold.";
+      else if (locked()) hint = "Wait for green or STICK the drone.";
+      else if (ready()) hint = bar.inside ? "Gold aboard! Close the hatch." :
+        moves >= 3 ? "Bank before lockdown!" : "Bank or try BOUNCE on the left floor for gold.";
+      $("hint").textContent = hint;
     }
     function finish(bank) {
-      if (ended || (bank && !bar.inside && !coins.some((o) => o.inside))) return;
+      if (ended || (bank && !ready())) return;
       ended = true;
-      pointer = held = target = null;
-      const n = bank ? coins.filter((o) => o.inside).length : 0,
-        crown = bank && bar.inside;
-      const score = n + (crown ? 6 : 0);
-      best = Math.max(score, best);
-      try {
-        localStorage.setItem("peelJob.best", String(best));
-      } catch {}
-      $("grade").textContent = bank ? "HATCH CLOSED" : "SHUTTERS DOWN";
-      $("verdict").textContent = crown ? "CROWN JOB!" : n ? "CLEAN GETAWAY!" : "BUSTED!";
-      $("summary").textContent =
-        (bank
-          ? n + " / 5 coins banked" + (crown ? " + gold bar!" : ".")
-          : "Too late! Close the hatch before lockdown.") +
-        " Best: " +
-        (best % 6) +
-        " coins" +
-        (best >= 6 ? " + bar" : "") +
-        ".";
+      down = pointer = held = target = null;
+      const full = coins.every(o => o.inside);
+      const stars = !bank ? 0 : !full ? 1 : bar.inside ? 3 : 2;
+      const pb = bank && record(level, stars, runTime);
+      const finale = level === jobs.length - 1;
+      $("grade").textContent = "JOB " + number(level) + " / " + job.name.toUpperCase();
+      $("verdict").textContent = !bank ? "BUSTED!" : finale ? "CITY CLEARED!" : stars === 3 ? "CROWN JOB!" : "GETAWAY!";
+      $("summary").textContent = bank ?
+        coins.filter(a => a.inside).length + " / 5 coins" + (bar.inside ? " + gold" : "") +
+        " in " + runTime.toFixed(2) + "s" + (pb ? " · New best!" : "") :
+        "Shutters down. Plan before placing, then bank before time runs out.";
+      $("medals").textContent = starsText(stars);
+      $("next").textContent = !bank ? "Retry job" : finale ? "Review the route" : "Next: " + jobs[level + 1].name + " →";
+      $("next").onclick = !bank ? () => launch(level) : finale ? openRoute : () => launch(level + 1);
+      $("again").hidden = !bank;
+      $("map").hidden = bank && finale;
       $("result").showModal();
       [330, 440, 660, 880].forEach((f, i) =>
-        tone(score ? f : 240 - i * 40, score ? f : 80, 0.3, 0.12, "triangle", i * 0.08),
+        tone(bank ? f : 240 - i * 40, bank ? f : 80, 0.3, 0.12, "triangle", i * 0.08),
       );
     }
     function burst(x, y, color, n = 10) {
@@ -542,7 +601,7 @@
       return directionAt(pointer) < 0 ? "up-left" : directionAt(pointer) > 0 ? "up-right" : "straight up";
     }
     function place(o) {
-      if (!o || o === held.from || tags(o).length >= 2) {
+      if (!o || o.secured || o === held.from || tags(o).length >= 2) {
         cancel();
         return;
       }
@@ -651,14 +710,30 @@
       const d = Math.hypot(x, y);
       contact(a, b, d ? x / d : 1, d ? y / d : 0, a.r + (b.r || 0) - d);
     }
+    function fixtures() {
+      van.x = W * (job.dock + (job.shuttle ? .064 * Math.sin(clock * job.shuttle) : 0));
+      van.vx = job.shuttle ? W * .064 * job.shuttle * Math.cos(clock * job.shuttle) : 0;
+      divider.h = job.height - (job.travel || 0) * (.5 + .5 * Math.sin(clock * 2.6));
+      divider.y = F - divider.h / 2;
+      divider.vy = (job.travel || 0) * 1.3 * Math.cos(clock * 2.6);
+    }
     function physics(dt) {
       clock += dt;
+      fixtures();
+      for (const [i, coin] of coins.entries()) {
+        if (!coin.secured) continue;
+        coin.x = van.x - van.w * .16 + (i % 3 - 1) * 31 + (i > 2 ? 15 : 0);
+        coin.y = F - 50 - (i > 2 ? 26 : 0);
+        coin.vx = van.vx;
+        coin.vy = 0;
+      }
+      const active = metal.filter(a => !a.secured);
       const magnet = rules[0].host;
-      for (const a of metal) {
+      for (const a of active) {
         a.cool -= dt;
         a.flight -= dt;
         a.springTime -= dt;
-        a.fx = 0;
+        a.fx = job.belt && a.y + a.r >= F - 1 ? -job.belt * a.m : 0;
         a.fy = a.m * gravity;
         if (a === drone) {
           a.fx = a.m * ((W * (0.55 + 0.26 * Math.sin(clock * 1.55)) - a.x) * 9 - a.vx * 3);
@@ -667,8 +742,8 @@
       }
       if (magnet) {
         const [x, y] = anchor(magnet);
-        for (const a of metal) {
-          if (a === magnet) continue;
+        for (const a of active) {
+          if (a === magnet || (a === drone && has(drone, 2))) continue;
           const dx = x - a.x, dy = y - a.y, d = Math.hypot(dx, dy);
           if (magnet === safe && d >= W * 0.58) continue;
           const power = Math.min(45, 4200 / Math.max(d, 1));
@@ -683,7 +758,7 @@
           }
         }
       }
-      for (const a of metal) {
+      for (const a of active) {
         a.vx += a.fx * dt / a.m;
         a.vy += a.fy * dt / a.m;
         a.x += a.vx * dt;
@@ -691,20 +766,26 @@
         a.angle += a.spin * dt;
       }
       for (let pass = 0; pass < 4; pass++) {
-        for (const [i, a] of metal.entries()) {
-          for (const b of [floor, divider, safe, ...walls]) collide(a, b);
-          for (let j = i + 1; j < metal.length; j++) collide(a, metal[j]);
+        for (const [i, a] of active.entries()) {
+          for (const b of [floor, divider, safe, ...walls, ...bumpers]) collide(a, b);
+          for (let j = i + 1; j < active.length; j++) collide(a, active[j]);
           if (a === drone || (!glue && (has(van, 2) || has(a, 2))) || (has(van, 1) && a.y <= F - 114))
             collide(a, van);
         }
         if (glue) join();
       }
-      for (const [i, a] of metal.entries()) {
+      for (const [i, a] of active.entries()) {
         if (a === drone) continue;
         const inside =
           !!(glue && glue.includes(van) && glue.includes(a)) ||
           (Math.abs(a.x - van.x) < van.w / 2 + 3 && a.y > F - 119);
         if (inside && !a.inside) {
+          if (a !== bar) {
+            a.secured = true;
+            if (glue?.includes(a)) glue = null;
+            for (const rule of tags(a))
+              rule.host = [van, safe, ...walls].find(o => tags(o).length < 2);
+          }
           load = 6;
           tone(650 + i * 90, 1150 + i * 100, 0.18, 0.08);
           burst(a.x, a.y, gold);
@@ -777,15 +858,42 @@
     }
     function machinery() {
       const t = reduced.matches ? 0 : clock;
-      rect(0, 0, W, F, steel(0, F, "#102e39", "#23606a", "#0b2735"));
+      const { sky, dusk, light } = district;
+      rect(0, 0, W, F, steel(0, F, sky, dusk, "#0b2735"));
       for (let x = 23; x < W - 24; x += W / 6) {
         rect(x, 0, W / 6 - 6, F, "#08243428", 8, "#051e2a55", 2);
         for (let y = 42; y < F; y += 85) circle(x + 9, y, 2, "#72bab355");
       }
+      if (district === districts[2]) {
+        glow(W*.76, F*.31, 120, "#ff9cd650");
+        circle(W*.76, F*.31, 65, "#ffd6cb");
+        for (let i=0; i<5; i++) rect(W*.76-65, F*.31 + i*13, 130, i+2, dusk);
+      }
+      for (let i = 0; i < 22; i++) {
+        const x = W * i / 22, w = W / 22;
+        const top = F * (.3 + .36 * Math.abs(Math.sin(i * 43 + level)));
+        rect(x, top, w - 2, F-top, "#0a202e91");
+        if (district === districts[1] && i%4 === 0) {
+          rect(x+4, top-56, 15, 56, "#34283d");
+          rect(x+4, top-48, 15, 6, light);
+          for (let k=0; k<4; k++) {
+            const dy = (t*32+k*16)%64;
+            circle(x+12+dy*.22, top-60-dy, 4+dy*.16, "#ffcfbe25");
+          }
+        } else if (i%3 === 0) {
+          rect(x+6,top-26,3,26,ink);
+          circle(x+7,top-26,3,light);
+          glow(x+7,top-26,15,light+"70");
+        }
+        for (let j=0; j<5; j++)
+          if ((j+i)%3) rect(x+6,top+8+j*14,w*.46,4,light+"70");
+      }
+      rect(0,0,W,F,"#07142533");
       for (const y of [F - 85, F - 57]) {
         rect(18, y, W - 36, 18, steel(y, 18, "#436574", "#213f4c", "#0e2431"), 2, "#0b2836");
         for (let x = 60; x < W; x += 110) rect(x, y - 2, 10, 22, "#31515c", 3, "#102c39");
       }
+      if (district !== districts[0]) return;
       const x = W * 0.84, y = F * 0.33;
       c.save();
       c.translate(x, y);
@@ -848,12 +956,21 @@
       rect(0, F, W, 7, "#82d0bf");
       rect(0, F + 7, W, 5, "#35787b");
       for (let x = 24; x < W - 15; x += 52) path([x, F + 28, x - 9, F + 40], "#284c55", 9);
+      if (job.belt) {
+        rect(20,F,W-40,30,ink);
+        for (let x=44-(clock*100)%42; x<W-20; x+=42)
+          path([x+9,F+6,x,F+15,x+9,F+24],gold,4);
+      }
       pads();
+      for (const b of bumpers) {
+        rect(b.x-b.w/2,b.y-11,b.w,22,ink,10,district.light);
+        for (const dx of [-16,0,16]) circle(b.x+dx,b.y,4,district.light);
+      }
       const x = divider.x;
-      rect(x - 18, F - 170, 36, 170, "#31505a", 5, ink, 4);
-      for (let y = F - 150; y < F - 15; y += 32)
+      rect(x - 18, F - divider.h, 36, divider.h, "#31505a", 5, ink, 4);
+      for (let y = F - divider.h + 20; y < F - 20; y += 32)
         path([x - 12, y + 10, x + 12, y - 4, x + 12, y + 9, x - 12, y + 23], "#e4ad58", 0, true);
-      rect(x - 24, F - 176, 48, 14, "#8eb5ae", 5, ink);
+      rect(x - 24, F - divider.h - 6, 48, 14, "#8eb5ae", 5, ink);
       rect(x - 28, F - 15, 56, 15, "#486872", 4, ink);
       const ax = W / 2,
         ay = compact ? 91 : 43;
@@ -1017,7 +1134,7 @@
       rect(-w / 2, -h / 2, w, h, r.color, 8, ink, 3);
       rect(-w / 2 + 5, -h / 2 + 4, w - 10, 3, "#ffffff80", 2);
       label(r.name, -4, 1, compact ? 23 : 19, ink);
-      const fold = lift ? 29 : 15 + Math.sin(elapsed * 5) * 3;
+      const fold = lift ? 29 : reduced.matches ? 15 : 15 + Math.sin(elapsed * 5) * 3;
       path([w / 2 - fold, h / 2, w / 2, h / 2 - fold, w / 2 + 1, h / 2 + 1], ink, 0, true);
       path([w / 2 - fold, h / 2, w / 2, h / 2 - fold, w / 2 - fold, h / 2 - fold], paper, 0, true);
       c.restore();
@@ -1036,6 +1153,13 @@
         c.restore();
       }
       vault();
+      if (job.scan || job.jammer) {
+        const color = locked() ? "#ff566f" : mint;
+        const x = van.x - van.w/2;
+        path([drone.x,drone.y+20,x,F-114,x+van.w,F-114],color+"30",0,true);
+        rect(x,F-119,van.w,6,color,3);
+        for (const edge of [x,x+van.w]) glow(edge,F-116,24,color+"99");
+      }
       truck();
       if (rules[0].host) {
         const [mx, my] = anchor(rules[0].host);
@@ -1051,7 +1175,7 @@
       if (glue) path([glue[0].x, glue[0].y, glue[1].x, glue[1].y], "#b393ff", 7);
       bot();
       for (const a of [...coins, bar]) treasure(a);
-      if (!held && !moves) {
+      if (!level && !held && !moves) {
         const r = rules[0],
           x = r.x + r.w / 2 + 12,
           y = r.y,
@@ -1105,12 +1229,13 @@
       return Math.abs(p.x - o.x) < o.w / 2 + pad && Math.abs(p.y - o.y) < o.h / 2 + pad;
     }
     function eligible(o) {
-      return o !== held.from && tags(o).length < 2;
+      return !o.secured && o !== held.from && tags(o).length < 2;
     }
     function pick(p) {
       if (p.x < 0 || p.x > W || p.y < 0 || p.y > H) return null;
       if (p.y > F) return eligible(floor) ? floor : null;
-      return [...metal, van, safe, divider, ...walls, floor].find(
+      if (held === rules[0] && near(p, van) && eligible(van)) return van;
+      return [...metal, van, safe, divider, ...walls, ...bumpers, floor].find(
         (o) => near(p, o, compact ? 14 : 8) && eligible(o),
       );
     }
@@ -1153,7 +1278,7 @@
       cancel();
     };
     document.addEventListener("keydown", (e) => {
-      if ($("guide").open || e.repeat) return;
+      if ($("guide").open || $("route").open || e.repeat) return;
       if (e.key.toLowerCase() === "r") {
         start();
         resize();
@@ -1218,14 +1343,12 @@
     };
     $("help").onclick = () => $("guide").showModal();
     $("guide").querySelector("button").onclick = () => $("guide").close();
-    $("result").querySelector("button").onclick = () => {
-      start();
-      resize();
-    };
+    $("jobs").onclick = $("map").onclick = openRoute;
+    $("back").onclick = () => $("route").close();
+    $("again").onclick = () => launch(level);
     $("result").oncancel = (e) => {
       e.preventDefault();
-      start();
-      resize();
+      launch(level);
     };
     $("bank").onclick = () => {
       unlock();
@@ -1245,7 +1368,7 @@
       }
       const dt = Math.min(0.033, (now - last) / 1000);
       last = now;
-      if (!ended && !$("guide").open && !document.hidden) {
+      if (!ended && !$("guide").open && !$("route").open && !document.hidden) {
         elapsed += dt;
         freeze = Math.max(0, freeze - dt);
         shake *= Math.exp(-18 * dt);
@@ -1257,6 +1380,8 @@
             physics(tick);
             carry -= tick;
           }
+          if (moves) runTime += dt;
+          if (runTime >= deadline) finish(false);
           if (moves >= 3) {
             remaining = Math.max(0, remaining - dt);
             if (!remaining) finish(false);
