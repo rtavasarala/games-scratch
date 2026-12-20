@@ -58,12 +58,17 @@ function atmosphere(w,scene) {
   };
 }
 
-async function createRenderer(T) {
+async function createRenderer(T, onLoss) {
   // A software WebGPU adapter can coexist with a hardware WebGL context.
   const adapter=await navigator.gpu?.requestAdapter().catch(()=>null);
   const renderer=new T.WebGPURenderer({
     antialias:true,alpha:false,forceWebGL:!adapter || adapter.info?.isFallbackAdapter,
   });
+  const markLost=renderer.onDeviceLost.bind(renderer);
+  renderer.onDeviceLost=info=>{
+    markLost(info);
+    onLoss();
+  };
   await renderer.init();
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=T.PCFShadowMap;

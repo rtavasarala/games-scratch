@@ -801,6 +801,7 @@
       hud();
     }
     function reset(index = stage) {
+      if (renderError) return location.reload();
       stage = index;
       level = levels[stage];
       district = districts[Math.floor(stage / 4)];
@@ -1407,7 +1408,7 @@
     }
     function draw() {
       ctx.clearRect(0,0,680,570);
-      if (!render) {
+      if (renderError || !render) {
         box(0,0,680,570,22,"#0b1522");
         label(renderError || "WARMING UP THE WORKS…",340,285,24,gold);
         return;
@@ -1510,7 +1511,7 @@
       return dist(x - u, y - v) <= r;
     }
     canvas.onpointerdown = (e) => {
-      if (drag || finished) return;
+      if (drag || finished || renderError) return;
       preview = null;
       unlock();
       const [x, y] = point(e);
@@ -1641,6 +1642,7 @@
         return;
       const k = e.key.toLowerCase(),
         g = gears[selected];
+      if (renderError && k !== "r") return;
       if (k === " " && e.target instanceof HTMLButtonElement) return;
       if (k === " " || k.startsWith("arrow")) e.preventDefault();
       if (e.repeat || drag) return;
@@ -1663,7 +1665,7 @@
     };
     let last, remainder = 0;
     function frame(now) {
-      if (!render) {
+      if (renderError || !render) {
         draw();
         if (!renderError) requestAnimationFrame(frame);
         return;
@@ -1687,7 +1689,10 @@
     let render, renderError;
     reset();
     if (window.THREE) {
-      createRenderer(THREE).then(drawScene => {
+      createRenderer(THREE, () => {
+        drag = null;
+        renderError = "Graphics lost · Restart to reload";
+      }).then(drawScene => {
         render = drawScene;
         last = undefined;
       }).catch(error => {
