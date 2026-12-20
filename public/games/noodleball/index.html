@@ -88,7 +88,7 @@
     function choose(t) {
       route.close();
       result.close();
-      reset(t);
+      reset(t.index === "daily" ? dailyOrder() : t);
       canvas.focus();
     }
     function openTour() {
