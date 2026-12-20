@@ -32,7 +32,7 @@
       user-select: none;
     }
     main {
-      width: min(96vw, 145svh, 1190px);
+      width: min(96vw, 135svh, 1190px);
       container-type: inline-size;
       padding-bottom: 1em;
     }
@@ -1077,7 +1077,7 @@
       box(185, 12, 310, 55, 15, ink, mint, 5);
       for (let i = 0; i < 5; i++)
         for (const side of [-1, 1]) {
-          const x = 340 + side * (81 + i * 19);
+          const x = 340 + side * (79 + i * 16);
           line([x - 5, 45, x, 34, x + 5, 45], mint, 4);
         }
       label("GOAL", 340, 42, 33, mint);
