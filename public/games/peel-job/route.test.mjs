@@ -90,3 +90,13 @@ test("Third-drop preview and cancel preserve cargo, clock and receipt with eithe
   assert.equal(normal, simulate(960, 440, replay, true));
   assert.deepEqual(JSON.parse(normal).slice(0, 5), [2, 2, "Next drop: 2s lockdown", "VAN $500", "$500"]);
 });
+
+test("A stale tab preserves newer clears and faster times when banking", () => {
+  assert.equal(simulate(960, 440, `
+    let saved = JSON.stringify([{stars: 2, time: 2}, {stars: 3, time: 5}]);
+    globalThis.localStorage = {getItem: () => saved, setItem: (_, value) => saved = value};
+    const worse = record(0, 2, 3);
+    const better = record(0, 2, 1);
+    [worse, better, JSON.parse(saved)[0].time, JSON.parse(saved)[1].stars].join();
+  `), "false,true,1,3");
+});

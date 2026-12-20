@@ -36,10 +36,18 @@ function readRecords() {
   });
 }
 
+function improves(next, old) {
+  return next && (!old || next.stars > old.stars || (next.stars === old.stars && next.time < old.time));
+}
+
 function record(index, stars, time) {
-  const old = records[index];
-  if (old && (old.stars > stars || (old.stars === stars && old.time <= time))) return false;
-  records[index] = { stars, time };
+  // Another tab may have cleared more jobs since this run started.
+  readRecords().forEach((saved, i) => {
+    if (improves(saved, records[i])) records[i] = saved;
+  });
+  const next = { stars, time };
+  if (!improves(next, records[index])) return false;
+  records[index] = next;
   try {
     localStorage.setItem(saveKey, JSON.stringify(records));
   } catch {}
