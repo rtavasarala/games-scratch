@@ -156,3 +156,16 @@ test("fixed input replay matches every physics snapshot with full and reduced ef
   `;
   assert.equal(simulate(390, 789, commands, false), simulate(390, 789, commands, true));
 });
+
+test("a stale tab replay preserves later clears and better ratings", () => {
+  let save;
+  runInNewContext(logic + `
+    const older = readBook(), newer = readBook();
+    stamp(newer, tour[0], 3, 0, 440);
+    stamp(newer, tour[1], 4, 0, 720);
+    stamp(older, tour[0], 3, 2, 300);
+    assert.equal(unlocked(readBook()), 2);
+    assert.equal(record(readBook(), tour[0]).score, 440);
+    assert.equal(record(readBook(), tour[1]).stars, 3);
+  `, { assert, localStorage: { getItem: () => save, setItem: (_, value) => save = value } });
+});

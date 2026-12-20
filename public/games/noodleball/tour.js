@@ -62,6 +62,17 @@ function unlocked(book) {
 function stamp(book, ticket, served, tears, score) {
   if (served < ticket.quota || tears >= 3) return 0;
   const stars = 1 + Number(!tears) + Number(score >= ticket.goal);
+  // Another tab may have finished stops since this one opened.
+  const latest = readBook();
+  for (const stop of [...tour, dailyOrder()]) {
+    const saved = record(latest, stop);
+    if (!saved.stars) continue;
+    const local = record(book, stop);
+    book[stop.index] = {
+      day: stop.day, score: Math.max(local.score, saved.score), stars: Math.max(local.stars, saved.stars),
+    };
+  }
+  if (ticket.index === "daily" && book.daily?.day > ticket.day) return stars;
   const old = record(book, ticket);
   book[ticket.index] = {
     day: ticket.day, score: Math.max(old.score, score), stars: Math.max(old.stars, stars),
