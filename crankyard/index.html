@@ -716,6 +716,7 @@
         bug.vy -= 1.8 * dot * ny;
       }
       if (!hand || bug.cool > 0) return;
+      if (!g.free && (locked || Math.abs(g.speed) < 70)) return;
       bug.cool = 0.13;
       if (g.free) {
         g.charge =
@@ -725,7 +726,6 @@
         say("Tap the charged face to counter!");
         return;
       }
-      if (locked || Math.abs(g.speed) < 70) return;
       if (bug.heavy && g.r === 70 && !g.counter) {
         g.stall = 1.1;
         burst(x, y, pink, "STALL!");
