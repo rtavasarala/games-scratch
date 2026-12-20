@@ -1,9 +1,17 @@
 import * as T from "./three.js";
 import {group,tau} from "./workshop.js";
 
-function skyline(scene,k,{W,F,district,level,job}) {
+function skyline(scene,k,{W,F,H,district,level,job,assets}) {
   const {box,disc,ring,plane,texture,flat,iron,steel,brass,graphite,lamp,glow,batch,decal}=k;
   const zone=Math.floor(level/5);
+  // Place the photographed bay behind the working mezzanine. Keep its floor
+  // line just below the catwalk, with the image filling tall viewports too.
+  if(assets.panorama){
+    const map=texture(1920,1080,c=>c.drawImage(assets.panorama,0,0));
+    const h=Math.max(1020,F*2.05);
+    const horizon=-H*.33-(F*.78-H*.33)*1.68;
+    plane(scene,flat(0xeeffff,{map,fog:false}),W/2,horizon+h*.21,-755,h*16/9,h);
+  } else {
   const back=group(scene,W/2,-F*.55,-1010);
   const sky=texture(1024,512,(c,w,h)=>{
     const g=c.createLinearGradient(0,0,0,h);
@@ -65,7 +73,8 @@ function skyline(scene,k,{W,F,district,level,job}) {
     }
   }
   batch(back);
-  const gantry=group(scene,W/2,-F*.78,-410);
+  }
+  const gantry=group(scene,W/2,-F*.82,-410);
   box(gantry,graphite,0,-13,0,2200,29,124);
   for(let i=-17;i<=17;i++){
     box(gantry,steel,i*62,35,58,3,72,3);
@@ -74,7 +83,7 @@ function skyline(scene,k,{W,F,district,level,job}) {
   }
   for(const y of [30,67])box(gantry,steel,0,y,60,2200,4,6);
   batch(gantry);
-  const sign=group(scene,W/2,-F*.365,-348);
+  const sign=group(scene,W/2,-F*.385,-348);
   box(sign,iron,0,0,0,276,69,12,6);
   box(sign,graphite,0,0,7,268,61,5,3);
   for(const s of [-1,1]){
@@ -93,7 +102,7 @@ export function districtRoom(scene,k,state) {
   const trim=pbr(district.dusk,.68,.37);
   // Deposit boxes flank the window. Trusses and service pipes run back to the mezzanine.
   for(const side of [-1,1]){
-    const x=W/2+side*(W*.5+55);
+    const x=W/2+side*(W*.5+143);
     for(let i=-3;i<=3;i++){
       for(let row=-3;row<Math.ceil(F/48)+4;row++){
         const dx=x+i*70,dy=-row*48;
@@ -103,7 +112,7 @@ export function districtRoom(scene,k,state) {
       }
     }
     for(let i=0;i<4;i++){
-      const px=W/2+side*(W*.47+i*56);
+      const px=W/2+side*(W*.55+i*56);
       box(hall,iron,px,-F/2,-252,31,F+520,67,5);
       box(hall,steel,px,-F/2,-215,19,F+510,12);
       for(let y=-F;y<220;y+=106)box(hall,graphite,px,y,-208,28,15,16,3);
@@ -138,7 +147,7 @@ export function districtRoom(scene,k,state) {
   }
   // Recessed floor plates extend beyond the play rect so wide phones see side bays.
   for(let i=-13;i<=13;i++) for(let j=-4;j<=6;j++){
-    box(hall,graphite,W/2+i*96,-F-8,-j*98,95,13,97,1);
+    box(hall,k.deck,W/2+i*96,-F-8,-j*98,95,13,97);
     if(j===-1)box(hall,steel,W/2+i*96,-F,74,82,2,4);
   }
   for(const z of [0,-134,-272]){
@@ -183,9 +192,9 @@ export function districtRoom(scene,k,state) {
 export function lights(scene,k,{F,W,district,van,job,drone}) {
   const {box,flat,glow,mesh,use,texture}=k;
   scene.background=new T.Color(district.sky);
-  scene.fog=new T.FogExp2(district.sky,.00054);
-  scene.add(new T.HemisphereLight(0xeaf5ff,0x8087ad,1.2));
-  const key=new T.DirectionalLight(0xfff4df,2.5);
+  scene.fog=new T.FogExp2(district.sky,.00029);
+  scene.add(new T.HemisphereLight(0xeaf5ff,0x6671a3,.74));
+  const key=new T.DirectionalLight(0xfff4df,3.0);
   key.position.set(W*.18,310,520);
   key.target.position.set(W*.5,-F*.7,0);
   key.castShadow=true;
@@ -213,7 +222,7 @@ export function lights(scene,k,{F,W,district,van,job,drone}) {
     box(rig,k.graphite,0,-3,0,100,19,46,6);
     box(rig,k.white,0,-12,0,85,6,41,2);
     glow(rig,col,0,-18,24,248,90);
-    const beam=flat(col,{map:shaft,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.36,side:T.DoubleSide});
+    const beam=flat(col,{map:shaft,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.23,side:T.DoubleSide});
     mesh(rig,use(new T.CylinderGeometry(35,150,F,40,1,true)),beam,0,-F/2-12,0);
     const spot=new T.SpotLight(col,1.8*F*F,F*1.8,.46,.76,2);
     spot.position.set(x,-34,-62);

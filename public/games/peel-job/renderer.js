@@ -16,7 +16,7 @@ function sticker(scene,k,rule,index,{job,W,H}){
     g.addColorStop(0,"#ffffff");
     g.addColorStop(.12,color);
     g.addColorStop(.46,color);
-    g.addColorStop(.51,"#ffffff");
+    g.addColorStop(.51,"#ffffffc0");
     g.addColorStop(.58,color);
     g.addColorStop(1,color);
     c.fillStyle=g;
@@ -37,7 +37,7 @@ function sticker(scene,k,rule,index,{job,W,H}){
     c.lineWidth=4;
     c.beginPath();c.roundRect(13,13,w-26,h-26,28);c.stroke();
   });
-  const surface=k.pbr(0xffffff,.05,.38,{map:vinyl,emissive:0xffffff,emissiveMap:vinyl,emissiveIntensity:.27,alphaTest:.5,fog:false});
+  const surface=k.pbr(0xffffff,.05,.38,{map:vinyl,emissive:0xffffff,emissiveMap:vinyl,emissiveIntensity:.06,alphaTest:.5,fog:false});
   const geo=k.use(new T.PlaneGeometry(w,h,44,20));
   const pos=geo.attributes.position;
   const rest=pos.array.slice();
@@ -76,7 +76,7 @@ function sticker(scene,k,rule,index,{job,W,H}){
 
 function build(scene,state){
   const {district,safe,van,F,bar,coins,drone,rules,job}=state;
-  const k=workshop(scene,district.light);
+  const k=workshop(scene,district.light,state.assets);
   const updateLights=lights(scene,k,state);
   const updateRoom=districtRoom(scene,k,state);
   const updateDoor=vault(scene,k,safe,district.light);
@@ -106,7 +106,20 @@ function build(scene,state){
   };
 }
 
+async function image(name) {
+  const img = new Image();
+  img.src = "/assets/ingame/peel-job/"+name+".webp";
+  try {
+    await img.decode();
+    return img;
+  } catch {
+    // Standalone builds can use the procedural material and panorama instead.
+    return null;
+  }
+}
+
 export async function createRenderer(canvas) {
+  const art=Promise.all(["brushed-steel","concrete-floor","backdrop-harbor","backdrop-foundry","backdrop-spire"].map(image));
   const renderer=new T.WebGPURenderer({antialias:true,alpha:false,powerPreference:"high-performance"});
   await renderer.init();
   renderer.toneMapping=T.ACESFilmicToneMapping;
@@ -123,12 +136,15 @@ export async function createRenderer(canvas) {
   const info=backend.device?.adapterInfo;
   canvas.dataset.renderer=mode;
   canvas.dataset.adapter=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):[info?.vendor,info?.architecture,info?.description].join(" ").trim();
+  const [steel,floor,...panoramas]=await art;
   let room;
   return (c,state)=>{
     const {W,H,ox,oy,scale}=state;
     if(room?.safe!==state.safe){
       room?.dispose();
-      room=build(scene,state);
+      const panorama=panoramas[Math.floor(state.level/5)];
+      room=build(scene,{...state,assets:{steel,floor,panorama}});
+      canvas.dataset.materials=[steel,floor,panorama].filter(Boolean).map(img=>img.src.split("/").pop()).join(" ");
     }
     const width=W+2*ox/scale,height=H+2*oy/scale;
     const surface=renderer.domElement;

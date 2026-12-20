@@ -37,7 +37,7 @@ export function studio() {
   return map;
 }
 
-function brushedMaps(texture) {
+function brushedMaps(texture, image) {
   let seed = 329;
   const random = () => ((seed = Math.imul(1664525,seed)+1013904223 >>> 0) / 4294967296);
   const field = new Float32Array(256*256);
@@ -51,7 +51,7 @@ function brushedMaps(texture) {
     c.putImageData(img,0,0);
   },color);
   return {
-    map:channel(true,v=>Array(3).fill(199+v*56)),
+    map:image ? texture(1024,1024,c=>c.drawImage(image,0,0)) : channel(true,v=>Array(3).fill(199+v*56)),
     roughnessMap:channel(false,v=>Array(3).fill(148+v*104)),
     normalMap:channel(false,(v,d)=>[128+(v-.5)*22,128+d*122,248]),
     normalScale:new T.Vector2(.35,.35)
@@ -60,7 +60,7 @@ function brushedMaps(texture) {
 
 // Geometry, material and texture ownership is per room. Rebuild only on a new
 // contract or a change between the wide and tall playfields.
-export function workshop(scene,accent) {
+export function workshop(scene,accent,assets) {
   const resources=new Set(), shapes=new Map();
   function use(res) { resources.add(res); return res; }
   function texture(...args){return use(canvasMap(...args));}
@@ -71,12 +71,16 @@ export function workshop(scene,accent) {
     return use(new T.MeshPhysicalMaterial({color,metalness:.38,roughness:.21,clearcoat:1,clearcoatRoughness:.14}));
   }
   function flat(color,params={}){return use(new T.MeshBasicMaterial({color,toneMapped:false,...params}));}
-  const brushed=brushedMaps(texture);
-  const steel=pbr(0xb2c3cf,.84,.42,brushed), rim=pbr(0xe4ebf1,.9,.18),
+  const brushed=brushedMaps(texture,assets.steel);
+  const steel=pbr(0xe0ecfa,.88,.38,brushed), rim=pbr(0xe4ebf1,.9,.18),
     graphite=pbr(0x354352,.78,.47,brushed), iron=pbr(0x17222f,.6,.56),
-    rubber=pbr(0x10131a,.03,.84), brass=pbr(0xdf9840,.78,.28),
-    gold=pbr(0xffb723,.82,.24,brushed), edge=pbr(0xffdc65,.85,.15),
+    rubber=pbr(0x10131a,.03,.84), brass=pbr(0xffaf37,.65,.28),
+    gold=pbr(0xffb723,.82,.24,{...brushed,emissive:0x9a5200}), edge=pbr(0xffdc65,.8,.15,{emissive:0x9a6300}),
     glass=pbr(0x143344,.65,.11), lamp=flat(accent), white=flat(0xfff8df), red=flat(0xff293b);
+  const deck = assets.floor ? pbr(0xcaceda,.32,.36,{
+    map:texture(512,512,c=>c.drawImage(assets.floor,0,0,512,512)),
+    normalMap:brushed.normalMap,roughnessMap:brushed.roughnessMap
+  }) : graphite;
   function shape(key,build){
     if(!shapes.has(key)) shapes.set(key,use(build()));
     return shapes.get(key);
@@ -162,6 +166,6 @@ export function workshop(scene,accent) {
     scene.clear();
     for(const res of resources) res.dispose();
   }
-  return {use,texture,pbr,enamel,flat,steel,rim,graphite,iron,rubber,brass,gold,edge,glass,lamp,white,red,
+  return {deck,use,texture,pbr,enamel,flat,steel,rim,graphite,iron,rubber,brass,gold,edge,glass,lamp,white,red,
     mesh,box,disc,ball,ring,plane,decal,glow,shadow,batch,dispose};
 }
