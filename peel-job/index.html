@@ -372,7 +372,8 @@
           }
           if (state.glue) {
             const [a, b, x, y] = state.glue;
-            glue = [objects[old.indexOf(a)], objects[old.indexOf(b)], x, y];
+            const host = objects[old.indexOf(b)];
+            glue = [objects[old.indexOf(a)], host, (x * host.w) / b.w, (y * host.h) / b.h];
           }
         } else if (!ended) start();
       }
