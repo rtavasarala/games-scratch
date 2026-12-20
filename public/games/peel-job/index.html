@@ -475,11 +475,13 @@
     const clamp = (x, l, h) => Math.min(h, Math.max(l, x));
     const has = (o, i) => rules[i].host === o;
     const tags = (o) => rules.filter((r) => r.host === o);
+    let drawable = false;
     function resize() {
       const { width: w, height: h } = canvas.getBoundingClientRect(),
         d = Math.min(Math.max(devicePixelRatio, w < 900 ? 1.5 : 1), 2);
-      if (canvas.width !== Math.floor(w * d)) canvas.width = w * d;
-      if (canvas.height !== Math.floor(h * d)) canvas.height = h * d;
+      drawable = w >= 1 && h >= 1;
+      // Preserve the current playfield while the shell is hidden or between layouts.
+      if (!drawable && objects) return;
       if (!ended && (!objects || compact !== w / h < 1)) {
         const old = objects,
           oldW = W,
@@ -525,10 +527,18 @@
           }
         } else if (!ended) start();
       }
+      if (!drawable) return;
+      if (canvas.width !== Math.round(w * d)) canvas.width = Math.round(w * d);
+      if (canvas.height !== Math.round(h * d)) canvas.height = Math.round(h * d);
       scale = Math.min(w / W, h / H);
       ox = (w - W * scale) / 2;
       oy = (h - H * scale) / 2;
-      c.setTransform(d * scale, 0, 0, d * scale, d * ox, d * oy);
+      setView();
+    }
+    function setView() {
+      const dx = canvas.width / (W + 2 * ox / scale);
+      const dy = canvas.height / (H + 2 * oy / scale);
+      c.setTransform(dx, 0, 0, dy, dx * ox / scale, dy * oy / scale);
     }
     function start() {
       $("result").close();
@@ -1060,18 +1070,19 @@
       };
     }
     function draw() {
-      c.clearRect(-ox / scale, -oy / scale, canvas.width / scale, canvas.height / scale);
+      setView();
       c.save();
-      c.translate(shake * (Math.random() - 0.5), shake * (Math.random() - 0.5));
+      const jx = shake * (Math.random() - 0.5), jy = shake * (Math.random() - 0.5);
       if (job.reverse) {
         c.translate(W, 0);
         c.scale(-1, 1);
       }
+      c.translate(jx, jy);
       const drag = held && pointer && {
         x: clamp(pointer.x, 82, W - 82),
         y: clamp(pointer.y - (compact ? 110 : 62), 80, H - 36),
       };
-      renderVault(c, sceneState(drag));
+      renderVault(c, { ...sceneState(drag), jx, jy });
       if (job.belt) {
         for (let x=44-(clock*100)%42; x<W-20; x+=42)
           path([x+9,F+6,x,F+15,x+9,F+24],gold,4);
@@ -1292,7 +1303,7 @@
       c.restore();
     }
     function frame(now) {
-      if (window.frameElement?.inert) {
+      if (!drawable || window.frameElement?.inert) {
         if (down) {
           down = null;
           cancel();
@@ -1346,11 +1357,16 @@
     const bay = ["harbor", "foundry", "spire"][Math.floor(level / 5)];
     if (location.protocol !== "file:")
       canvas.style.background = "center / cover url(/assets/ingame/peel-job/backdrop-" + bay + ".webp)";
-    intro();
-    new ResizeObserver(() => {
-      resize();
-      if (!renderVault) intro();
-    }).observe(canvas);
+    const viewportReady = new Promise(resolve => {
+      function onResize() {
+        resize();
+        if (!drawable) return;
+        if (!renderVault) intro();
+        resolve();
+      }
+      new ResizeObserver(onResize).observe(canvas);
+      onResize();
+    });
     requestAnimationFrame(frame);
   </script>
   <script src="./vault.min.js"></script>
@@ -1368,6 +1384,6 @@
         $("reset").onclick = loadRenderer;
       }
     }
-    loadRenderer();
+    viewportReady.then(loadRenderer);
   </script>
 </html>
