@@ -406,7 +406,13 @@
     }
     #end { text-align: center; }
     #end button { width: 100%; margin-top: 8px; }
-    #award { color: var(--gold); font-size: 36px; }
+    #award { color: var(--gold); font-size: 30px; letter-spacing: .25em; }
+    #dial { display: block; width: min(240px, 65vw); margin: 12px auto 0; }
+    #needle { transform-origin: 120px 112px; transform: rotate(var(--reading)); }
+    @media (prefers-reduced-motion: no-preference) {
+      #end[open] #needle { animation: sweep .6s ease-out; }
+      @keyframes sweep { from { transform: rotate(-85deg); } }
+    }
     #next { background: var(--mint); color: var(--ink); }
     @media (max-aspect-ratio: 6/5) {
       main { width: min(96vw, 51svh); }
@@ -581,6 +587,14 @@
   </dialog>
   <dialog id="end">
     <h2 id="verdict"></h2>
+    <svg id="dial" viewBox="0 0 240 130" aria-hidden="true">
+      <path d="M8 118a112 112 0 0 1 224 0z" fill="#181329" stroke="#b08a6d" stroke-width="8"/>
+      <path d="M25 112a95 95 0 0 1 190 0" fill="none" stroke="#ffcc51" stroke-width="16" stroke-dasharray="6 7"/>
+      <path d="M187 45a95 95 0 0 1 28 67" fill="none" stroke="#61efd1" stroke-width="16" stroke-dasharray="6 7"/>
+      <text x="120" y="66" font-size="15" text-anchor="middle">GOALS</text>
+      <path id="needle" d="M113 112L120 16L127 112Z" fill="#ff89a8"/>
+      <circle cx="120" cy="112" r="13" fill="#ffcc51" stroke="#181329" stroke-width="5"/>
+    </svg>
     <div id="award"></div>
     <p id="result"></p>
     <button id="next"></button>
@@ -622,7 +636,7 @@
     const records = levels.map(() => ({ best: 0, stars: 0 }));
     let stage = 0, level, district, sockets, goals, bolts, energy, focus, clock, token;
     let temporary = false;
-    let kit, protectedEgg, stamps, preview;
+    let kit, protectedEgg, stamps, preview, flywheel, spin;
     function refreshTools() {
       $("kit").options[1].disabled = medals() < 3;
       $("kit").options[2].disabled = medals() < 8;
@@ -760,6 +774,7 @@
       kit = $("kit").value;
       protectedEgg = kit === "safe";
       preview = null;
+      flywheel = spin = 0;
       stamps = 0;
       $("stamps").replaceChildren();
       $("stamps").setAttribute("aria-label", "No banked eggs");
@@ -845,6 +860,7 @@
       const lastStage = stage === levels.length - 1;
       $("verdict").textContent = !cleared ? "Shift missed" : lastStage ? "Tour complete!" : "Shift cleared!";
       $("award").textContent = "★".repeat(stars) + "☆".repeat(3-stars);
+      $("needle").style.setProperty("--reading", (Math.min(1, goals / level.goals) * 170 - 85) + "deg");
       $("result").textContent =
         level.name + " · " + goals + "/" + level.goals + " goals · " + bolts + "/2 bolts · " +
         bank + "/" + level.par + " points. Best: " + best + ". Tour: " + medals() + "/36 ★" +
@@ -919,6 +935,7 @@
       if (train(g).locked) return;
       if (bug) bug.winds++;
       drive(g, clamp(g.speed * 0.24 + amount, -1000, 1000));
+      spin = g.speed / 100;
       started = true;
       tone(120, 0.16, 570);
       const [x, y] = keyPos(g);
@@ -1088,6 +1105,8 @@
         if (!focus) hud();
       }
       time += dt;
+      flywheel += spin * dt;
+      spin *= Math.exp(-dt * 4);
       goalFlash = Math.max(0, goalFlash - dt);
       updatePads(dt);
       if (freeze > 0) {
@@ -1310,7 +1329,7 @@
       ctx.save();
       ctx.translate(
         x + (jam && !calm ? Math.sin(80 * time) * 3 : 0),
-        y + Math.sin(g.kick * 29) * g.kick * 27,
+        y + (calm ? 0 : Math.sin(g.kick * 29) * g.kick * 27),
       );
       if (g.free) ctx.globalAlpha = 0.65;
       const teeth = r === 70 ? 14 : 18;
@@ -1359,7 +1378,7 @@
       }
       fill(null, color + "44", 4);
       ctx.restore();
-      const jitter = g.kick * 15;
+      const jitter = calm ? 0 : g.kick * 15;
       for (const side of [-1, 1]) {
         const ex = side * r * 0.24,
           ey = -0.12 * r + Math.sin(42 * time + side) * jitter;
@@ -1416,7 +1435,15 @@
         ctx.shadowColor = color;
         ctx.shadowBlur = 22;
       }
-      if (drag?.g === g && drag.type === "wind") ctx.rotate(drag.dx * 0.015);
+      if (drag?.g === g && drag.type === "wind") {
+        const tooth = Math.trunc(drag.dx / 13);
+        circle(0,0,37,ink,gold,3);
+        ctx.rotate(tooth * tau / 16);
+        for (let i = 0; i < 16; i++) {
+          ctx.rotate(tau / 16);
+          line([0,29,0,34],milk,3);
+        }
+      }
       box(-9, -28, 18, 39, 5, color, ink);
       for (const side of [-1, 1]) {
         circle(side * 16, 2, 17, color, ink);
@@ -1577,7 +1604,7 @@
       for (const [x, y, radius] of [[94, 386, 66], [494, 431, 80]]) {
         ctx.save();
         ctx.translate(x, y);
-        if (!calm) ctx.rotate(time * 0.19 * (x === 494 ? 1 : -1));
+        if (!calm) ctx.rotate((time * 0.19 + flywheel) * (x === 494 ? 1 : -1));
         circle(0, 0, radius, null, "#1f173661", 14);
         for (let i = 0; i < 18; i++) {
           ctx.rotate(tau / 18);
@@ -1740,6 +1767,9 @@
         if (type === "wind") {
           const [cx, cy] = position(g);
           const power = Math.abs(windPower(dx)) / 1000;
+          box(202,75,276,38,12,ink);
+          for (let i=0; i<12; i++)
+            box(213+i*22,84,17,20,3,i < Math.round(power*12) ? gold : "#514062");
           const angle = g.a + (dx < -6 ? -1 : 1) * power * 2;
           arc(cx, cy, g.r + 29, Math.min(g.a, angle), Math.max(g.a, angle), gold, 5);
           circle(cx + Math.cos(angle) * (g.r + 29), cy + Math.sin(angle) * (g.r + 29), 9, milk, ink, 3);
@@ -1812,9 +1842,9 @@
       if (drag.type === "tap" && dist(dx, y - drag.y0) > 12) drag.type = "move";
       if (
         drag.type === "wind" &&
-        Math.floor(dx / 13) !== Math.floor(drag.dx / 13)
+        Math.trunc(dx / 13) !== Math.trunc(drag.dx / 13)
       )
-        tone(380 + Math.min(600, Math.abs(dx) * 4), 0.045);
+        tone(340 + Math.min(720, Math.abs(dx) * 7), 0.045, 180, "square");
       Object.assign(drag, { x, y, dx });
     };
     function windPower(dx) {

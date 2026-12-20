@@ -6,7 +6,7 @@ import vm from "node:vm";
 const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 const script = html.split("<script>")[1].split("</script>")[0];
 
-function cabinet(storage = new Map()) {
+function cabinet(storage = new Map(), reduced = true) {
   const noop = () => {};
   const element = {
     options: [{ value: "clock" }, { value: "spring" }, { value: "safe" }],
@@ -19,7 +19,7 @@ function cabinet(storage = new Map()) {
     querySelector: () => ({}),
   };
   const context = vm.createContext({
-    window: {}, matchMedia: () => ({ matches: true }), requestAnimationFrame: noop,
+    window: {}, matchMedia: () => ({ matches: reduced }), requestAnimationFrame: noop,
     document: {
       querySelector: () => element, getElementById: () => ({ ...element }),
       addEventListener: noop, body: element, createElement: () => ({}),
@@ -63,6 +63,23 @@ test("muted jam preview is reversible and stamps survive drops and jams", () => 
   assert.ok(play("!jam && !train(gears[0]).locked"));
   play("prize=4; move(gears[2]); for(let i=0;i<520;i++) step(1/180)");
   assert.ok(play("!jam && !prize && bank===3 && stamps===1"));
+});
+
+test("identical timed inputs produce the same trajectories with effects on and off", () => {
+  function replay(reduced) {
+    return cabinet(new Map(), reduced)(`
+      reset(7);
+      const trace = [];
+      for(let tick=0; tick<4500 && !finished; tick++) {
+        if(tick%110===0) wind(gears[tick%3],tick%220 ? -830 : 830);
+        if(tick%400===0) bump();
+        if(tick===42) useFocus();
+        step(1/180);
+        if(tick%30===0) trace.push([bug?.x,bug?.y,goals,bolts,prize,bank,round]);
+      }
+      JSON.stringify(trace)`);
+  }
+  assert.equal(replay(true), replay(false));
 });
 
 test("all shifts start meshed and finish with finite physics", () => {
