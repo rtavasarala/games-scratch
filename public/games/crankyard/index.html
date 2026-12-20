@@ -157,6 +157,30 @@
     #score {
       font-size: 4cqw;
     }
+    #stamps {
+      display: flex;
+      align-items: center;
+      gap: .18em;
+      padding: .23em .4em;
+      min-height: 1.4em;
+      background: #191429;
+      border-block: 1px dashed #98759f;
+      margin-bottom: .3em;
+    }
+    #stamps span {
+      width: .84em;
+      height: 1em;
+      border-radius: 50% 50% 48% 48% / 65% 65% 35% 35%;
+      background: var(--mint);
+      color: var(--ink);
+      display: grid;
+      place-content: center;
+      font-size: .85em;
+    }
+    #stamps:empty::before { content: "NO EGGS YET"; font: bold .76em monospace; color: #cbb5dc; }
+    @media (prefers-reduced-motion: no-preference) {
+      #stamps span:last-child { animation: pop .2s ease-out; }
+    }
     #dots {
       display: flex;
       gap: 0.38cqw;
@@ -437,11 +461,12 @@
           <div class="row"><label>BEETLE</label><b id="round"></b></div>
           <div id="dots"></div>
           <div class="row"><label>BANKED</label><b id="score"></b></div>
+          <div id="stamps" role="img" aria-label="No banked eggs"></div>
           <div class="row"><label>BEST</label><b id="best"></b></div>
           <button id="focus" title="Slow time (S)">FOCUS</button>
         </div>
         <div class="prize">
-          <div class="row"><label>PRIZE EGG</label><b id="combo"></b></div>
+          <div class="row"><label id="risk">AT RISK</label><b id="combo"></b></div>
           <button id="egg" aria-label="Tug prize string">
             <svg
               viewBox="0 0 180 140"
@@ -535,8 +560,9 @@
       the stored counter.
     </p>
     <p>
-      <strong>Triangle = jam!</strong> Move a gear before the red ring fills or
-      lose the egg. Pull the string to bank safely, or keep your streak for
+      <strong>Triangle = jam!</strong> Tap the marked axle or move a gear before
+      time runs out. Press M twice to confirm a risky move. Stamped eggs are safe;
+      bank now or keep your streak for
       bigger prizes.
     </p>
     <p>
@@ -596,7 +622,7 @@
     const records = levels.map(() => ({ best: 0, stars: 0 }));
     let stage = 0, level, district, sockets, goals, bolts, energy, focus, clock, token;
     let temporary = false;
-    let kit, protectedEgg;
+    let kit, protectedEgg, stamps, preview;
     function refreshTools() {
       $("kit").options[1].disabled = medals() < 3;
       $("kit").options[2].disabled = medals() < 8;
@@ -681,6 +707,7 @@
       $("focus").disabled = !energy || !!focus || !started || !bug;
       $("focus").textContent = focus ? "FOCUS ACTIVE" : "FOCUS ×" + energy;
       $("score").textContent = bank;
+      $("risk").textContent = protectedEgg ? "SHIELDED" : "AT RISK";
       $("best").textContent = best;
       $("combo").textContent = "×" + Math.max(1, combo);
       $("collect").textContent = "BANK +" + prize;
@@ -732,6 +759,10 @@
       goals = bolts = focus = clock = 0;
       kit = $("kit").value;
       protectedEgg = kit === "safe";
+      preview = null;
+      stamps = 0;
+      $("stamps").replaceChildren();
+      $("stamps").setAttribute("aria-label", "No banked eggs");
       energy = kit === "clock" ? 2 : 1;
       best = records[stage].best;
       $("tour").textContent = "MAP · " + (stage + 1) + "/12";
@@ -783,6 +814,11 @@
     function collect() {
       if (!prize) return;
       bank += prize;
+      const stamp = document.createElement("span");
+      stamp.textContent = "✓";
+      stamp.title = "+" + prize;
+      $("stamps").append(stamp);
+      $("stamps").setAttribute("aria-label", ++stamps + " banked eggs");
       combo = prize = 0;
       hud();
       tone(430, 0.35, 1520);
@@ -840,8 +876,10 @@
     function drive(g, speed) {
       for (const [h, sign] of train(g).signs) h.speed = speed * sign;
     }
+    const emptySlot = () => sockets.findIndex((_, i) => !gears.some((h) => h.slot === i));
     function move(g) {
-      g.slot = sockets.findIndex((_, i) => !gears.some((h) => h.slot === i));
+      preview = null;
+      g.slot = emptySlot();
       const { signs, locked } = train(g);
       // Project pre-mesh momentum onto the new train's single degree of freedom.
       let momentum = 0, mass = 0;
@@ -855,7 +893,10 @@
       if (!locked) {
         jam = 0;
         say("Axle snapped in. Neighbors reverse direction.");
-      } else say("JAM! Drag a face to the empty axle!");
+      } else {
+        jam = Number.EPSILON;
+        say("JAM! Move a gear or tap the marked axle.");
+      }
     }
     function clutch(g) {
       g.free = !g.free;
@@ -1268,7 +1309,7 @@
         { r, a, color } = g;
       ctx.save();
       ctx.translate(
-        x + (jam ? Math.sin(80 * time) * 3 : 0),
+        x + (jam && !calm ? Math.sin(80 * time) * 3 : 0),
         y + Math.sin(g.kick * 29) * g.kick * 27,
       );
       if (g.free) ctx.globalAlpha = 0.65;
@@ -1624,10 +1665,41 @@
         line([x, y - 7, x, y + 7], mint, 4);
       }
     }
+    function wearMarks() {
+      const [x,y] = sockets[2];
+      for (let i = 0; i < 3; i++) {
+        const offset = i * 7;
+        line([x-31+offset,y-88-offset/2,x+31-offset,y-88-offset/2,
+          x,y-42-offset*2,x-31+offset,y-88-offset/2], "#ffe3a57a", 3);
+      }
+    }
+    function jamGuide() {
+      const risky = preview || (drag?.type === "move" && drag.g.slot === 3);
+      if (!jam && !risky) return;
+      const triangle = [...sockets[0], ...sockets[1], ...sockets[2], ...sockets[0]];
+      const color = jam ? pink : gold;
+      line(triangle, ink, 11);
+      ctx.setLineDash(jam ? [] : [12,8]);
+      line(triangle, color, 6);
+      ctx.setLineDash([]);
+      if (!jam) {
+        label(preview ? "JAM RISK · M TO CONFIRM" : "JAM RISK · DROP TO LOCK",
+          340, 104, 26, gold, 8);
+        return;
+      }
+      const [x,y] = sockets[3];
+      circle(x,y,57,ink,mint,6);
+      label("TAP",x,y-10,24,mint);
+      label("HERE",x,y+15,22,mint);
+      box(136,75,408,66,14,ink);
+      label("JAM! MOVE A GEAR · " + (2.8 * (1-jam)).toFixed(1) + "s",340,100,24,pink);
+      box(160,121,360*(1-jam),9,4,pink);
+    }
     function draw() {
       ctx.save();
       if (!calm) ctx.translate(Math.sin(time * 123) * shake, Math.cos(time * 85) * shake);
       field();
+      wearMarks();
       for (const g of gears) {
         const [x, y] = position(g);
         glow(x, y, g.r * 1.65, g.color + (g.charge || g.kick ? "cd" : "50"));
@@ -1644,7 +1716,7 @@
         }
         beetle();
       }
-      if (!started && !drag && !jam && gears[0].slot === 0) {
+      if (!started && !drag && !jam && !preview && gears[0].slot === 0) {
         const bounce = calm ? 0 : Math.sin(time * 5) * 4;
         const [kx,ky] = keyPos(gears[0]);
         ctx.save();
@@ -1658,10 +1730,6 @@
           5,
         );
         ctx.restore();
-      }
-      if (jam) {
-        arc(340, 282, 207, -tau / 4, -tau / 4 + tau * jam, "#ff5363", 10);
-        label("JAM! MOVE A GEAR", 340, 108, 28, pink, 8);
       }
       if (drag) {
         const { x, y, g, type, dx } = drag;
@@ -1685,6 +1753,7 @@
           );
         }
       }
+      jamGuide();
       for (const p of particles) {
         ctx.globalAlpha = Math.min(1, p.life * 4);
         if (p.msg) label(p.msg, p.x, p.y, 32, p.color, 8);
@@ -1709,8 +1778,13 @@
     }
     canvas.onpointerdown = (e) => {
       if (drag || finished) return;
+      preview = null;
       unlock();
       const [x, y] = point(e);
+      if (jam && dist(x-sockets[3][0], y-sockets[3][1]) <= 60) {
+        move(gears[selected]);
+        return;
+      }
       if (bumpers.some(p => dist(p.x - x, p.y - y) < 42)) {
         bump();
         return;
@@ -1754,7 +1828,7 @@
       if (type === "wind") wind(g, windPower(dx));
       if (type === "move") {
         const [x, y] = point(e);
-        const [u, v] = sockets.find((_, i) => !gears.some((h) => h.slot === i));
+        const [u, v] = sockets[emptySlot()];
         if (dist(x - u, y - v) < 95) move(g);
       }
     };
@@ -1838,11 +1912,15 @@
       if (k === " " || k.startsWith("arrow")) e.preventDefault();
       if (e.repeat || drag) return;
       unlock();
+      if (k !== "m") preview = null;
       if (["1", "2", "3"].includes(k)) selected = Number(k) - 1;
       if (k === " " || k === "arrowright" || k === "arrowleft")
         wind(g, k === "arrowleft" ? -830 : 830);
       if (k === "c") clutch(g);
-      if (k === "m") move(g);
+      if (k === "m") {
+        if (g.slot === 3 && preview !== g) preview = g;
+        else move(g);
+      }
       if (k === "f") bump();
       if (k === "s") useFocus();
       if (k === "p") $("tour").click();

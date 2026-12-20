@@ -15,13 +15,14 @@ function cabinet(storage = new Map()) {
     classList: { toggle: noop },
     style: { setProperty: noop },
     setAttribute: noop, showModal: noop, close: noop, animate: noop,
+    replaceChildren: noop, append: noop,
     querySelector: () => ({}),
   };
   const context = vm.createContext({
     window: {}, matchMedia: () => ({ matches: true }), requestAnimationFrame: noop,
     document: {
       querySelector: () => element, getElementById: () => ({ ...element }),
-      addEventListener: noop, body: element,
+      addEventListener: noop, body: element, createElement: () => ({}),
     },
     localStorage: {
       getItem: key => storage.get(key),
@@ -50,6 +51,18 @@ test("focus costs charge and expires; banking protects against vent damage", () 
   assert.equal(play("for(let i=0;i<500;i++) step(1/180); focus"), 0);
   assert.equal(play(`reset(4); started=true; prize=3; collect(); prize=4;
     bug.x=level.fire; step(1/180); bug.burnt && bank===3 && prize===0`), true);
+});
+
+test("muted jam preview is reversible and stamps survive drops and jams", () => {
+  const play = cabinet();
+  play('muted=true; prize=3; collect(); spawn(); selected=2; window.onkeydown({key:"m"})');
+  assert.ok(play("preview && !jam && stamps===1 && bank===3"));
+  play('window.onkeydown({key:"m"}); step(.1)');
+  assert.ok(play("jam > 0 && emptySlot()===3"));
+  play('window.onkeydown({key:"m"})');
+  assert.ok(play("!jam && !train(gears[0]).locked"));
+  play("prize=4; move(gears[2]); for(let i=0;i<520;i++) step(1/180)");
+  assert.ok(play("!jam && !prize && bank===3 && stamps===1"));
 });
 
 test("all shifts start meshed and finish with finite physics", () => {
