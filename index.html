@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fff1cd">
+  <meta name="description" content="Three physics toys for touch or mouse. Serve dumplings, steal stickers or wind up a clockwork derby.">
+  <title>Pocket Arcades</title>
+  <style>
+    @font-face {
+      font-family: Anton;
+      src: url("./assets/Anton-Regular.ttf") format("truetype");
+      font-display: swap;
+    }
+    * { box-sizing: border-box; }
+    :root { --ink: #1d1919; --cream: #fff9e9; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: radial-gradient(#49250c19 .85px, transparent 1px) 0 0 / 6px 6px #fff1cd;
+      font: 16px/1.4 Arial, sans-serif;
+    }
+    body::before, .rule {
+      content: "";
+      display: block;
+      height: 20px;
+      background: conic-gradient(var(--ink) 25%, transparent 0 50%, var(--ink) 0 75%, transparent 0) 0 0 / 20px 20px;
+    }
+    main { width: min(91%, 1140px); margin: auto; padding: clamp(24px, 5vh, 64px) 0 32px; }
+    header { text-align: center; }
+    h1, h2, .play { margin: 0; font: 400 1em/1.15 Anton, Impact, sans-serif; text-transform: uppercase; }
+    h1 {
+      display: inline-block;
+      font-size: min(10vw, 116px);
+      letter-spacing: -.025em;
+      transform: skew(-8deg);
+      text-shadow: .035em .035em #ff603b;
+    }
+    h1::before, h1::after {
+      content: "✦";
+      display: inline-block;
+      vertical-align: middle;
+      margin: 0 .45em;
+      font: bold .48em/1 sans-serif;
+      color: #ff603b;
+      text-shadow: none;
+    }
+    .label, footer { font: bold 13px/1.35 "Courier New", monospace; text-transform: uppercase; letter-spacing: .09em; }
+    header p { margin: 16px 0 clamp(24px, 4vh, 48px); }
+    nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+    a {
+      display: flex;
+      flex-direction: column;
+      background: var(--cream);
+      border: 3px solid;
+      border-radius: 19px;
+      box-shadow: 5px 6px var(--ink);
+      overflow: hidden;
+      text-decoration: none;
+      color: inherit;
+    }
+    a:focus-visible { outline: 4px solid #234dbb; outline-offset: 7px; }
+    @media (prefers-reduced-motion: no-preference) {
+      a { transition: transform .16s, box-shadow .16s; }
+      @media (hover: hover) {
+        a:hover { transform: translateY(-5px); box-shadow: 5px 11px var(--ink); }
+      }
+      a:active { transform: translate(3px, 4px); box-shadow: 2px 2px var(--ink); }
+    }
+    img { width: 100%; height: auto; border-bottom: 3px solid; }
+    .info { display: flex; flex-direction: column; flex: 1; padding: clamp(14px, 1.6vw, 22px); }
+    .genre { display: flex; align-items: center; gap: 10px; }
+    .genre b { padding: 2px 7px; border-radius: 6px; background: var(--accent); border: 2px solid; }
+    h2 { font-size: clamp(36px, 4vw, 54px); margin: 12px 0 6px; }
+    .info p { margin: 0 0 20px; font-weight: 600; }
+    .controls { margin-top: auto; padding: 14px 0; border-top: 2px dashed #1d191954; font-size: 14px; }
+    .play {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 23px;
+      padding: 10px 16px;
+      background: var(--accent);
+      border: 2px solid;
+      border-radius: 10px;
+    }
+    .play::after { content: "➜"; font: bold 26px/1 sans-serif; }
+    footer { display: flex; align-items: center; gap: 18px; margin-top: 38px; }
+    .rule { flex: 1; height: 12px; background-size: 12px 12px; }
+    @media (max-width: 840px) {
+      nav { grid-template-columns: 1fr; gap: 30px; }
+      main { max-width: 480px; }
+      h1 { font-size: min(10.5vw, 56px); }
+      .info { padding: 18px; }
+      .label, footer { font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Pocket Arcades</h1>
+      <p class="label">Three physics toys · Pick a game</p>
+    </header>
+    <nav aria-label="Games">
+      <a href="./noodleball/" style="--accent: #ffbd37">
+        <img src="./assets/noodleball.webp" width="960" height="640" alt="">
+        <div class="info">
+          <span class="genre label"><b>01</b> Dexterity</span>
+          <h2>Noodleball</h2>
+          <p>Serve six dumplings with one springy noodle.</p>
+          <span class="controls">Drag under a bun. Release to serve.</span>
+          <span class="play">Play</span>
+        </div>
+      </a>
+      <a href="./peel-job/" style="--accent: #56e5bb">
+        <img src="./assets/peel-job.webp" width="960" height="640" alt="">
+        <div class="info">
+          <span class="genre label"><b>02</b> Heist</span>
+          <h2>Peel Job</h2>
+          <p>Steal the laws of physics and the gold goes with them.</p>
+          <span class="controls">Drag MAGNET from the safe to the van.</span>
+          <span class="play">Play</span>
+        </div>
+      </a>
+      <a href="./crankyard/" style="--accent: #ff84b3">
+        <img src="./assets/crankyard.webp" width="960" height="640" alt="">
+        <div class="info">
+          <span class="genre label"><b>03</b> Clockwork derby</span>
+          <h2>Crankyard</h2>
+          <p>Wind up a monster and punch tin beetles into goal.</p>
+          <span class="controls">Rub a gold key sideways. Release to spin.</span>
+          <span class="play">Play</span>
+        </div>
+      </a>
+    </nav>
+    <footer><span class="rule"></span>Touch or mouse<span class="rule"></span></footer>
+  </main>
+</body>
+</html>
