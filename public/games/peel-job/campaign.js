@@ -47,6 +47,39 @@ function record(index, stars, time) {
 }
 
 const records = readRecords();
+const totalStars = () => records.reduce((sum, r) => sum + (r?.stars || 0), 0);
+const paints = [
+  { cost: 0, name: "Tangerine", body: "#ffab2e", shadow: "#da5c27" },
+  { cost: 6, name: "Sea Glass", body: "#32ebcc", shadow: "#188e99" },
+  { cost: 15, name: "Hot Rod", body: "#ff5873", shadow: "#a62250" },
+  { cost: 30, name: "Ultraviolet", body: "#af85ff", shadow: "#643bcb" },
+  { cost: 45, name: "24 Karat", body: "#ffdf44", shadow: "#c6930d" },
+];
+let paint = paints[0];
+try {
+  paint = paints.find(p => p.name === localStorage.getItem("peelJob.paint") && p.cost <= totalStars()) || paint;
+} catch {}
+
+function garage() {
+  $("paints").replaceChildren();
+  $("finish").textContent = paint.name;
+  paints.forEach(p => {
+    const chip = document.createElement("button");
+    chip.disabled = totalStars() < p.cost;
+    chip.style.setProperty("--paint", p.body);
+    chip.title = p.name;
+    chip.setAttribute("aria-label", p.name + " · " + p.cost + " stars");
+    chip.setAttribute("aria-pressed", p === paint);
+    chip.textContent = chip.disabled ? p.cost + "★" : p === paint ? "✓" : "";
+    chip.onclick = () => {
+      paint = p;
+      try { localStorage.setItem("peelJob.paint", p.name); } catch {}
+      garage();
+      $("paints").children[paints.indexOf(p)].focus();
+    };
+    $("paints").append(chip);
+  });
+}
 const frontier = () => records.findIndex(r => !r);
 const starsText = n => "★".repeat(n) + "☆".repeat(3 - n);
 const number = i => String(i + 1).padStart(2, "0");
@@ -56,19 +89,20 @@ let job, district, deadline, runTime;
 function openRoute() {
   const board = $("board");
   board.replaceChildren();
-  $("total").textContent = records.reduce((sum, r) => sum + (r?.stars || 0), 0) + " / 45 ★";
+  garage();
+  $("total").textContent = totalStars() + " / 45 ★";
   jobs.forEach((entry, i) => {
     if (!(i % 5)) {
       const title = document.createElement("h3");
       const area = districts[i / 5];
-      title.textContent = area.name;
+      title.textContent = "0" + (i / 5 + 1) + "  /  " + area.name;
       title.style.color = area.light;
       board.append(title);
     }
     const row = document.createElement("button");
     row.disabled = frontier() !== -1 && i > frontier();
     const r = records[i];
-    row.textContent = number(i) + "   " + entry.name;
+    row.textContent = number(i) + "   " + entry.name + (entry.gold ? " ♛" : "");
     const tag = document.createElement("span");
     tag.textContent = row.disabled ? "LOCKED" : r ? r.time.toFixed(2) + "s  " + starsText(r.stars) : "PLAY →";
     row.append(tag);
