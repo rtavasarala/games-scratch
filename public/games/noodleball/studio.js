@@ -91,10 +91,23 @@ export const standard = (color, roughness = 0.6, metalness = 0, options = {}) =>
   new T.MeshStandardMaterial({ color, roughness, metalness, ...options });
 export const unlit = (color, options = {}) => new T.MeshBasicMaterial({ color, ...options });
 
+export function artwork(material, name, repeat = 1) {
+  new T.TextureLoader().load("/assets/ingame/noodleball/" + name + ".webp", texture => {
+    texture.colorSpace = T.SRGBColorSpace;
+    texture.wrapS = T.RepeatWrapping;
+    texture.repeat.x = repeat;
+    texture.anisotropy = 4;
+    material.map.dispose();
+    material.map = texture;
+    material.color.set(0xffffff);
+    material.needsUpdate = true;
+  });
+}
+
 export function materials() {
   const grain = surface("grain"), soup = surface("soup");
   const porcelainMap = porcelain();
-  return {
+  const palette = {
     wood: standard(0x8d381e, 0.55, 0, surface("wood")),
     dark: standard(0x281a23, 0.43),
     gold: standard(0xffb430, 0.24, 0.72),
@@ -116,6 +129,9 @@ export function materials() {
       c.fillRect(0, 0, 128, 128);
     }),
   };
+  artwork(palette.ceramic, "ceramic-glaze", 2);
+  artwork(palette.wood, "wood-counter");
+  return palette;
 }
 
 export function place(parent, item, x = 0, y = 0, z = 0) {

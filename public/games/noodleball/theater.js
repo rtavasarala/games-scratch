@@ -71,7 +71,7 @@ async function mount(host) {
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
       stage.position.set(-s.W / 2, s.H / 2, 0);
       updateKitchen(s);
-      updateDistrict(s);
+      updateDistrict({ ...s, viewWidth });
       renderer.render(scene, camera);
       host.dataset.backend = backend.isWebGPUBackend ? "webgpu" : "webgl2";
       return true;

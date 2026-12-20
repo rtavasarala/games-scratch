@@ -7,6 +7,8 @@
   />
   <title>Noodleball • Pocket Arcades</title>
   <link rel="stylesheet" href="./night.css" />
+  <div id="theater" aria-hidden="true"></div>
+  <script type="module" src="./theater.js"></script>
   <main>
     <canvas tabindex="0"
       aria-label="Noodleball. Drag below a bun, hold to catch, release to fill the order before three tears. Wrap the gold peg to split. Aim with arrows and hold Space. T opens the tour. F slows time. M toggles audio. R restarts."
@@ -195,6 +197,7 @@
         if (audio.state === "suspended") audio.resume();
       }
     }
+    let projection;
     function resize() {
       const style = getComputedStyle(document.body);
       const w =
@@ -209,6 +212,11 @@
       const width = clamp(w / scale, 480, 920),
         height = clamp(h / scale, 800, 1040);
       const d = Math.min(2, devicePixelRatio) * scale;
+      projection = {
+        scale,
+        offsetX: (parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)) / (2 * scale),
+        offsetY: (parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) / (2 * scale),
+      };
       canvas.width = width * d;
       canvas.height = height * d;
       canvas.style.width = width * scale + "px";
@@ -985,6 +993,9 @@
         });
       }
       box(0, 0, W, 137, 0, "#221629");
+      headerArt();
+    }
+    function headerArt() {
       orderRail();
       local(W / 2, 47, () => {
         c.transform(1, 0, -0.15, 1, 0, 0);
@@ -1203,6 +1214,8 @@
         oval(x, y, 10, 3, "#f4693f");
         oval(x + 16, y - 5, 5, 3, null, "#99cd65", 2);
       }
+    }
+    function scoreRail() {
       box(0, H - 62, W, 62, 0, ink);
       label(String(score).padStart(5, "0"), 78, H - 30, 27, gold);
       label("PAR  " + ticket.goal, W - 78, H - 40, 16);
@@ -1264,23 +1277,34 @@
     }
     function draw() {
       c.save();
+      c.clearRect(0, 0, W, H);
+      const gpu = window.renderTheater?.({
+        ...projection, W, H, bowls, rope, buns, peg, floor, waiting, bell, clock, ripple,
+        spans: rope ? spans() : [], open: bowls.map((_, i) => lidOpen(ticket, i, runTime)),
+        gate: moonGate(), coin, coinX: coinX(), district: ticket.district,
+        reduced: reduced.matches, time: reduced.matches ? 0 : clock,
+        wind: ticket.wind ? wind(runTime) / ticket.wind : 0, flash: bankFlash,
+      });
+      c.lineCap = c.lineJoin = "round";
       if (!reduced.matches)
         c.translate(Math.sin(clock * 151) * shake, Math.cos(clock * 122) * shake);
-      field();
-      landmark();
-      bowls.forEach(bowlArt);
-      bellArt();
-      kitchenArt();
-      glow(peg.x, peg.y, rope?.hook ? 95 : 57, "#ffbe3766");
-      oval(peg.x, peg.y + 6, 22, 22, ink);
-      oval(peg.x, peg.y, 22, 22, "#ab5128", ink, 4);
-      oval(peg.x, peg.y - 3, 19, 19, gold, "#ffeaa7");
-      label("★", peg.x, peg.y - 2, 23, "#a84a2a");
-      if (waiting) label("WRAP TO SPLIT", peg.x, peg.y + 36, 14, "#fcb983");
-      noodle();
+      if (gpu) {
+        box(0, 0, W, 137, 0, "#1c0b1cd9");
+        headerArt();
+        landmark(true);
+        kitchenArt(true);
+        label(waiting ? "CHILI  +1 BUN" : "×" + heat + " HOT", peg.x, 320, 17, gold, 5);
+        label("★", peg.x, peg.y, 24, "#56220c");
+        for (const bun of buns) if (bun.span >= 0) trajectory(bun);
+        if (bankFlash) glow(bankSide > 0 ? 0 : W, floor / 2, 230, "#53f7b866");
+      } else {
+        flatField();
+      }
+      if (waiting) label("WRAP TO SPLIT", peg.x, peg.y + 37, 14, "#ffdb9c", 5);
       guide();
-      buns.forEach(dumpling);
-      broth();
+      if (!gpu) buns.forEach(dumpling);
+      if (!gpu) broth();
+      scoreRail();
       for (const f of fx) {
         c.globalAlpha = clamp(f.life * 4, 0, 1);
         if (f.label) label(f.label, f.x, f.y, 24, f.color, 6);
@@ -1293,6 +1317,19 @@
       c.globalAlpha = 1;
       if (focus && !end) box(4, 4, W - 8, H - 8, 4, null, mint, 8);
       c.restore();
+    }
+    function flatField() {
+      field();
+      landmark();
+      bowls.forEach(bowlArt);
+      bellArt();
+      kitchenArt();
+      glow(peg.x, peg.y, rope?.hook ? 95 : 57, "#ffbe3766");
+      oval(peg.x, peg.y + 6, 22, 22, ink);
+      oval(peg.x, peg.y, 22, 22, "#ab5128", ink, 4);
+      oval(peg.x, peg.y - 3, 19, 19, gold, "#ffeaa7");
+      label("★", peg.x, peg.y - 2, 23, "#a84a2a");
+      noodle();
     }
     let lastTime = performance.now(), accumulator = 0;
     function frame(now) {

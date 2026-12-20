@@ -1,5 +1,5 @@
 import * as T from "./three/three.webgpu.min.js";
-import { batch, box, glow, group, mesh, oval, paintTexture, place, randomSource, standard, tau, unlit } from "./studio.js";
+import { artwork, batch, box, glow, group, mesh, oval, paintTexture, place, randomSource, standard, tau, unlit } from "./studio.js";
 
 const palettes = [
   ["#130f29", "#422046", "#bd4241", "#ffae53", "#2c1730"],
@@ -135,8 +135,9 @@ function waterfront(parent, m, district) {
 function districtView(root, m, district) {
   const layer = group(root);
   const random = randomSource(303 + district);
-  const sky = mesh(layer, new T.PlaneGeometry(7900, 3300),
-    unlit(0xffffff, { map: twilight(district), fog: false }), 0, 0, -2350);
+  const sky = mesh(layer, new T.PlaneGeometry(1, 1),
+    unlit(0xffffff, { map: twilight(district), fog: false, toneMapped: false }), 0, 0, -2350);
+  artwork(sky.material, ["backdrop-lantern", "backdrop-harbor", "backdrop-palace"][district]);
   sky.renderOrder = -1;
   const fixed = group(layer);
   for (let i = -7; i <= 7; i++) {
@@ -152,7 +153,7 @@ function districtView(root, m, district) {
   waterfront(fixed, m, district);
   batch(fixed);
   const sail = district === 1 ? junk(layer, m) : null;
-  return { layer, sail };
+  return { layer, sail, sky };
 }
 
 function lantern(parent, m, scale, lit) {
@@ -251,6 +252,8 @@ export function districts(scene, m) {
   return s => {
     const view = views[s.district] ??= districtView(distant, m, s.district);
     views.forEach(v => v.layer.visible = v === view);
+    const backHeight = Math.max(s.H, s.viewWidth * 9 / 16) * 2.73;
+    view.sky.scale.set(backHeight * 16 / 9, backHeight, 1);
     view.sail?.(s.time, s.wind);
     scene.fog.color.set(palettes[s.district][4]);
     cord.position.y = s.H / 2 - 400;
