@@ -487,6 +487,7 @@
       return { x: W * 0.72, y: 399, radius: 67 };
     }
     function flight(b, time = runTime) {
+      b.spin = (b.spin ?? 0) * Math.exp(-tick * 0.18);
       if (ticket.district === 2 && b.vy < 0 && !b.lunar) {
         const gate = moonGate();
         if (Math.hypot(b.x - gate.x, b.y - gate.y) < gate.radius) {
@@ -715,8 +716,8 @@
         if (clock < b.readyAt) continue;
         b.squish = Math.max(0, b.squish - dt * 5);
         b.angle += b.spin * dt;
-        b.spin *= Math.exp(-dt * (b.span >= 0 ? 6 : 0.18));
         if (b.span >= 0) {
+          b.spin *= Math.exp(-dt * 6);
           const line = spans()[b.span];
           b.x = mix(line[0].x, line[1].x, fraction(b, line));
           b.y = surface(b, line, rope.springs[b.span]) - b.r;

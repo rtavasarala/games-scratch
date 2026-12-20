@@ -216,6 +216,22 @@ test("off-center contact exchanges spin without adding energy or losing momentum
   `);
 });
 
+test("bank preview and live flight apply the same spin friction", () => {
+  simulate(390, 789, `
+    waiting = false;
+    const b = buns[0];
+    Object.assign(b, { x: 65, y: 480, vx: -500, vy: -400, spin: -12 });
+    const preview = { ...b };
+    for (let i = 0; i < 10; i++) {
+      flight(preview, runTime + tick);
+      step(tick);
+    }
+    assert.ok(b.bank);
+    assert.equal(preview.spin, b.spin);
+    assert.equal(preview.vy, b.vy);
+  `);
+});
+
 test("slipping off the peg gives both buns the combined rebound", () => {
   simulate(390, 789, `
     reset(tour[2]);
