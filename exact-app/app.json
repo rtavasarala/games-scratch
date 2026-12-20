@@ -1,0 +1,18 @@
+{
+  "name": "Pocket Arcades",
+  "short_name": "Arcades",
+  "id": "com.pocketarcades.games",
+  "display": "standalone",
+  "start_url": "/",
+  "theme_color": "#10121F",
+  "background_color": "#10121F",
+  "app": { "name": "Pocket Arcades", "id": "com.pocketarcades.games" },
+  "modules": ["game-surface"],
+  "host": {
+    "ios": { "minimumOS": "17.0", "deviceFamily": ["iphone", "ipad"] },
+    "macos": {
+      "minimumOS": "14.0",
+      "window": { "width": 540, "height": 790, "minWidth": 340, "minHeight": 480 }
+    }
+  }
+}

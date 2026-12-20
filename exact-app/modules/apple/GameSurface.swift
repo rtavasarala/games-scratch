@@ -1,0 +1,40 @@
+import WebKit
+
+let exactModule: ExactModule.Type = ArcadeModule.self
+
+final class ArcadeModule: ExactModule {
+    override class var views: [String: ExactNativeFactory] {
+        ["game-surface": ExactNativeFactory(for: ArcadeModule.self) { _, props, events in
+            let surface = GameSurface(events: events)
+            try surface.setProps(props)
+            return surface
+        }]
+    }
+}
+
+final class GameSurface: ExactNativeInstance {
+    private let web = WKWebView()
+    private var loaded: URL?
+
+    override var view: ExactNativeView { web }
+
+    override func setProps(_ props: [String: String]) throws {
+        guard let slug = props["game"],
+              ["noodleball", "peel-job", "crankyard"].contains(slug),
+              let url = Bundle.main.url(forResource: "index", withExtension: "html",
+                                        subdirectory: "assets/\(slug)") else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        guard loaded != url else { return }
+        loaded = url
+        #if os(iOS)
+        web.scrollView.contentInsetAdjustmentBehavior = .never
+        web.scrollView.bounces = false
+        #endif
+        web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+    }
+
+    override func destroy() {
+        web.stopLoading()
+    }
+}
