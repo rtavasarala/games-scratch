@@ -28,7 +28,15 @@ try {
         errors.push(response.url());
     });
     await page.addInitScript((disable) => {
-      if (disable) Object.defineProperty(navigator, "gpu", { value: undefined });
+      if (disable) {
+        Object.defineProperty(navigator, "gpu", { value: undefined });
+        const getContext = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+          const context = getContext.call(this, type, ...args);
+          if (type === "webgl2" && context) window.testContext = context;
+          return context;
+        };
+      }
       // Make every room reachable without changing a player's save.
       localStorage.setItem(
         "peelJob.route.v1",
@@ -74,6 +82,13 @@ try {
     }
     await wait("moves===1 && coins.every(c=>c.inside) && ready()");
     await capture("cargo");
+    if (fallback && !touch) {
+      await game.evaluate(() => {
+        window.previousContext = window.testContext;
+        window.previousContext.getExtension("WEBGL_lose_context").loseContext();
+      });
+      await wait("testContext !== previousContext && renderVault && ready() && moves === 1");
+    }
     await page.locator("#games").click();
     const time = await game.evaluate("clock");
     await game.evaluate(

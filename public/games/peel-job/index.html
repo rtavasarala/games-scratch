@@ -1356,12 +1356,16 @@
   <script src="./vault.min.js"></script>
   <script>
     async function loadRenderer() {
+      renderVault = null;
+      loadFailed = false;
+      $("reset").onclick = start;
       try {
-        renderVault = await PeelVault.createRenderer(canvas, sceneState);
+        renderVault = await PeelVault.createRenderer(canvas, sceneState, loadRenderer);
         canvas.style.background = "";
       } catch (error) {
         console.error(error);
         loadFailed = true;
+        $("reset").onclick = loadRenderer;
       }
     }
     loadRenderer();

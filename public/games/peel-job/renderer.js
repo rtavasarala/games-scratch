@@ -139,12 +139,14 @@ async function image(name) {
   }
 }
 
-export async function createRenderer(canvas, getState) {
+export async function createRenderer(canvas, getState, onLoss) {
   const art = Promise.all(
     ["brushed-steel", "concrete-floor", "backdrop-harbor", "backdrop-foundry", "backdrop-spire"].map(image),
   );
   const renderer = new T.WebGPURenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
   await renderer.init();
+  let lost = false;
+  renderer.onDeviceLost = () => { lost = true; };
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
   renderer.shadowMap.enabled = true;
@@ -190,6 +192,14 @@ export async function createRenderer(canvas, getState) {
   scene.updateMatrixWorld();
   camera.updateMatrixWorld();
   await renderer.compileAsync(scene, camera);
+  if (lost) throw new Error("Graphics device lost during startup");
+  renderer.onDeviceLost = () => {
+    renderer.onDeviceLost = () => {};
+    onLoss();
+    room.dispose();
+    scene.environment.dispose();
+    renderer.dispose();
+  };
   return (c, state) => {
     const { ox, oy, scale } = state;
     const { surface, width, height } = prepare(state);
