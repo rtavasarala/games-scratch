@@ -79,9 +79,12 @@
       pointer = null,
       aim = 0,
       keys = new Set();
-    try {
-      best = Number(localStorage.getItem("noodleball.best")) || 0;
-    } catch {}
+    function refreshBest() {
+      try {
+        best = Math.max(best, Number(localStorage.getItem("noodleball.best")) || 0);
+      } catch {}
+    }
+    refreshBest();
     function sound(hz, duration = 0.16, to = hz, delay = 0, pan = 0) {
       if (!audio || muted) return;
       const o = audio.createOscillator(),
@@ -160,6 +163,7 @@
       previous = null;
       if (served >= 6 || tears >= 3) {
         end = served >= 6 ? "Order up!" : "Out of dough!";
+        refreshBest();
         if (score > best) {
           best = score;
           try {
