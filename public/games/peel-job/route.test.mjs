@@ -100,3 +100,16 @@ test("A stale tab preserves newer clears and faster times when banking", () => {
     [worse, better, JSON.parse(saved)[0].time, JSON.parse(saved)[1].stars].join();
   `), "false,true,1,3");
 });
+
+test("Cancel keeps the new sticker host when a coin is secured during preview", () => {
+  assert.equal(simulate(960, 440, `
+    const coin = coins[0];
+    peel(rules[1]); place(coin);
+    peel(rules[1]);
+    coin.x = van.x;
+    coin.y = van.y;
+    physics(tick);
+    cancel();
+    [coin.secured, has(van, 1), moves].join();
+  `), "true,true,1");
+});

@@ -462,7 +462,7 @@
           clock,
           aim,
           ended,
-          hosts: rules.map((r) => old.indexOf(r.host || r.from)),
+          hosts: rules.map((r) => old.indexOf(r.host)),
           glue,
         };
         compact = w / h < 1;
@@ -652,7 +652,6 @@
       if (held) cancel();
       feedback = "";
       held = r;
-      r.from = r.host;
 
       target = null;
 
@@ -661,7 +660,6 @@
     }
     function cancel() {
       if (held) {
-        held.host = held.from;
         held = target = pointer = null;
         hud();
       }
@@ -674,9 +672,9 @@
       return dir < 0 ? "up-left" : dir > 0 ? "up-right" : "straight up";
     }
     function place(o) {
-      if (!o || o.secured || o === held.from || tags(o).length >= 2) {
+      if (!o || o.secured || o === held.host || tags(o).length >= 2) {
         const missed = pointer && objects.find(a => near(pointer, a));
-        feedback = missed === held.from ? "Same surface. Choose another target." :
+        feedback = missed === held.host ? "Same surface. Choose another target." :
           missed && tags(missed).length >= 2 ? "Two stickers here already. Pick another target." :
           "Missed. Release on a highlighted object.";
         cancel();
@@ -1237,7 +1235,7 @@
     }
     function tether(x, y) {
       const color = target ? mint : paper;
-      const from = held.from;
+      const from = held.host;
       const length = Math.hypot(x - from.x, y - from.y);
       const tension = Math.min(1, length / (W * .45));
       c.beginPath();
@@ -1353,7 +1351,7 @@
       return Math.abs(p.x - o.x) < o.w / 2 + pad && Math.abs(p.y - o.y) < o.h / 2 + pad;
     }
     function eligible(o) {
-      return !o.secured && o !== held.from && tags(o).length < 2;
+      return !o.secured && o !== held.host && tags(o).length < 2;
     }
     function pick(p) {
       if (p.x < 0 || p.x > W || p.y < 0 || p.y > H) return null;
