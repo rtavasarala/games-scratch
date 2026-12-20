@@ -384,8 +384,9 @@
         const line = spans()[b.span],
           s = rope.springs[b.span],
           n = node(b, line);
+        const inherited = velocity(s, n);
         s.y[n] = clamp(b.y + b.r - surface(b, line, s), 0, 65);
-        s.previous[n] = s.y[n] - v * tick;
+        s.previous[n] = s.y[n] - (v + inherited) * tick;
         if (!on) for (let i = 1; i < segments; i++) s.previous[i] += b.mass * rebound * tick;
       }
       sound(on ? 710 : 480, 0.15, on ? 1280 : 160);

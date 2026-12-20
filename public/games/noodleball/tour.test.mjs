@@ -216,6 +216,25 @@ test("off-center contact exchanges spin without adding energy or losing momentum
   `);
 });
 
+test("slipping off the peg gives both buns the combined rebound", () => {
+  simulate(390, 789, `
+    reset(tour[2]);
+    begin(26, peg.y);
+    move(W - 26, peg.y);
+    assert.ok(rope.hook);
+    for (const [i, b] of buns.entries()) {
+      b.span = i;
+      b.y = peg.y - b.r + 10;
+      const n = node(b, spans()[i]), s = rope.springs[i];
+      s.y[n] = s.previous[n] = 10;
+    }
+    hook(false);
+    const rebound = -240 * (buns[0].mass + buns[1].mass);
+    for (const b of buns)
+      assert.ok(Math.abs(velocity(rope.springs[0], node(b, spans()[0])) - rebound) < 1e-8);
+  `);
+});
+
 test("a loaded strand propagates sag but keeps both ends pinned", () => {
   simulate(390, 789, `
     begin(26, peg.y + 85);
