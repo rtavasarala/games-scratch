@@ -1,0 +1,66 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+
+const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+const script = html.split("<script>")[1].split("</script>")[0];
+
+function cabinet(storage = new Map()) {
+  const noop = () => {};
+  const element = {
+    options: [{ value: "clock" }, { value: "spring" }, { value: "safe" }],
+    value: "clock",
+    getContext: () => ({ scale: noop }),
+    classList: { toggle: noop },
+    style: { setProperty: noop },
+    setAttribute: noop, showModal: noop, close: noop, animate: noop,
+    querySelector: () => ({}),
+  };
+  const context = vm.createContext({
+    window: {}, matchMedia: () => ({ matches: true }), requestAnimationFrame: noop,
+    document: {
+      querySelector: () => element, getElementById: () => ({ ...element }),
+      addEventListener: noop, body: element,
+    },
+    localStorage: {
+      getItem: key => storage.get(key),
+      setItem: (key, value) => storage.set(key, value),
+    },
+  });
+  const run = code => vm.runInContext(code, context);
+  run(script);
+  return run;
+}
+
+test("only completed shifts unlock; best medals survive replay and reload", () => {
+  const store = new Map();
+  const play = cabinet(store);
+  assert.equal(play("goals = 1; reset(); finish(); unlocked()"), 0);
+  assert.equal(play("reset(); goals = 1; bolts = 2; prize = 5; finish(); medals()"), 3);
+  assert.equal(play("reset(); finish(); records[0].best"), 5);
+  assert.equal(cabinet(store)("stage"), 1);
+  assert.equal(cabinet(null)("temporary && stage === 0"), true);
+});
+
+test("focus costs charge and expires; banking protects against vent damage", () => {
+  const play = cabinet();
+  assert.equal(play("wind(gears[0],830); useFocus(); step(.01); energy"), 1);
+  assert.ok(play("clock < .005 && focus > 0"));
+  assert.equal(play("for(let i=0;i<500;i++) step(1/180); focus"), 0);
+  assert.equal(play(`reset(4); started=true; prize=3; collect(); prize=4;
+    bug.x=level.fire; step(1/180); bug.burnt && bank===3 && prize===0`), true);
+});
+
+test("all shifts start meshed and finish with finite physics", () => {
+  const play = cabinet();
+  for (let i = 0; i < 12; i++) {
+    assert.equal(play(`reset(${i}); train(gears[0]).locked`), false);
+    assert.equal(play(`for(let tick=0; tick<26000 && !finished; tick++) {
+      if(tick%90===0) wind(gears[0],830);
+      step(1/180);
+      if(bug && !Number.isFinite(bug.x+bug.y+bug.spin)) throw Error("invalid trajectory");
+    }
+    finished && round === level.drops`), true);
+  }
+});
