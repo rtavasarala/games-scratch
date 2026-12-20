@@ -6,40 +6,41 @@
     content="width=device-width, initial-scale=1, viewport-fit=cover"
   />
   <title>Noodleball • Pocket Arcades</title>
-  <style>
-    * {
-      box-sizing: border-box;
-    }
-    body {
-      margin: 0;
-      height: 100dvh;
-      display: grid;
-      place-items: center;
-      background-color: #210f20;
-      background-image: radial-gradient(
-        circle at bottom,
-        transparent 43%,
-        #381927 44% 48%,
-        transparent 49% 58%,
-        #381927 59% 63%,
-        transparent 64%
-      );
-      background-size: 64px 32px;
-      overflow: hidden;
-      padding: env(safe-area-inset-top) env(safe-area-inset-right)
-        env(safe-area-inset-bottom) env(safe-area-inset-left);
-    }
-    canvas {
-      display: block;
-      touch-action: none;
-      user-select: none;
-      box-shadow: 0 0 60px #000a;
-      cursor: crosshair;
-    }
-  </style>
+  <link rel="stylesheet" href="./night.css" />
+  <main>
   <canvas
-    aria-label="Noodleball. Drag below a bun, hold to catch, release to serve six before three tears. Wrap the gold peg to split. Aim with arrows and hold Space. M toggles audio. R restarts."
+    aria-label="Noodleball. Drag below a bun, hold to catch, release to fill the order before three tears. Wrap the gold peg to split. Aim with arrows and hold Space. T opens the tour. F slows time. M toggles audio. R restarts."
   ></canvas>
+    <button id="map" aria-label="Night tour and pause (T)"></button>
+    <button id="sound" aria-label="Mute (M)"></button>
+    <button id="focus" aria-label="Focus: slow time (F)"></button>
+  </main>
+  <dialog id="route" aria-labelledby="route-title">
+    <header>
+      <h1 id="route-title">Night tour</h1>
+      <span id="total"></span>
+      <button id="close" autofocus>Back</button>
+    </header>
+    <div id="stops"></div>
+    <button id="daily"></button>
+    <p>One star each: fill the order, no tears, beat par.</p>
+    <small>Drag across the falling buns or hold Space. Tilt with the end of your drag or arrow keys. Release on a green check. Bank off walls for +50%, hit the bell for multiball.</small>
+    <p>Tap Focus or press F to slow time.</p>
+    <small>Three serves refill it. A lucky coin refills it instantly and adds 75 points. Keep a streak for up to +50 per serve.</small>
+    <footer><button id="restart">Restart (R)</button><button id="resume" class="primary">Back to game</button></footer>
+  </dialog>
+  <dialog id="result" aria-labelledby="headline">
+    <div class="kicker" id="receipt"></div>
+    <h1 id="headline"></h1>
+    <div id="stars"></div>
+    <div id="summary"></div>
+    <p id="goals"></p>
+    <small id="advice"></small>
+    <div class="row"><button id="again"></button><button id="advance" class="primary" autofocus></button></div>
+    <p><button id="browse">Night tour</button></p>
+  </dialog>
+  <script src="./tour.js"></script>
+  <script src="./scenery.js"></script>
   <script>
     "use strict";
     const canvas = document.querySelector("canvas"),
@@ -79,15 +80,94 @@
       pointer = null,
       aim = 0,
       keys = new Set();
-    function refreshBest() {
-      try {
-        best = Math.max(
-          best,
-          Number(localStorage.getItem("noodleball.best")) || 0,
-        );
-      } catch {}
+    const byId = id => document.getElementById(id);
+    const route = byId("route"), result = byId("result");
+    const number = t => t.index === "daily" ? "DAILY" : String(t.index + 1).padStart(2, "0");
+    const rating = n => "★".repeat(n) + "☆".repeat(3 - n);
+    function choose(t) {
+      route.close();
+      result.close();
+      reset(t);
+      document.activeElement.blur();
     }
-    refreshBest();
+    function openTour() {
+      if (route.open) return;
+      keys.clear();
+      release();
+      byId("total").textContent = tour.reduce((n, t) => n + record(book, t).stars, 0) + "/36 ★";
+      const stops = byId("stops");
+      stops.replaceChildren();
+      districts.forEach((district, i) => {
+        const title = document.createElement("h2");
+        title.textContent = district.name;
+        title.style.color = district.accent;
+        const grid = document.createElement("div");
+        grid.className = "grid";
+        stops.append(title, grid);
+        for (const t of tour.filter(t => t.district === i)) {
+          const btn = document.createElement("button"), badge = document.createElement("span");
+          btn.disabled = t.index > unlocked(book);
+          btn.textContent = number(t) + " · " + t.name;
+          badge.textContent = btn.disabled ? "Locked" : rating(record(book, t).stars);
+          btn.append(badge);
+          if (t === ticket) btn.setAttribute("aria-current", "true");
+          btn.onclick = () => choose(t);
+          grid.append(btn);
+        }
+      });
+      const daily = dailyOrder();
+      byId("daily").textContent = "Daily special  ·  " + rating(record(book, daily).stars) + "  ·  resets 00:00 UTC";
+      byId("daily").onclick = () => choose(dailyOrder());
+      route.showModal();
+      route.scrollTop = 0;
+    }
+    function destination() {
+      if (!stars || ticket.index === "daily") return ticket;
+      return tour[ticket.index + 1] || tour[0];
+    }
+    function showResult() {
+      byId("receipt").textContent = number(ticket) + " / " + ticket.name;
+      byId("headline").textContent = end;
+      byId("stars").textContent = rating(stars);
+      byId("summary").textContent = served + "/" + ticket.quota + " served  ·  " + score + " pts";
+      byId("goals").textContent = tears + " tears  ·  Par " + ticket.goal + "  ·  Best " + best;
+      byId("advice").textContent = !stars ? ticket.tip : stars === 3 ? "Perfect service!" :
+        "Earn all three: no tears and at least " + ticket.goal + " points in one run.";
+      byId("again").hidden = destination() === ticket;
+      byId("again").textContent = "Replay";
+      byId("advance").textContent = destination() === ticket ? "Try again" :
+        destination() === tour[0] ? "New tour" : "Next stop";
+      result.showModal();
+    }
+    function toggleAudio() {
+      muted = !muted;
+      byId("sound").setAttribute("aria-label", muted ? "Unmute (M)" : "Mute (M)");
+      unlock();
+    }
+    byId("map").onclick = byId("browse").onclick = openTour;
+    byId("sound").onclick = toggleAudio;
+    byId("focus").onclick = focusTime;
+    byId("resume").onclick = byId("close").onclick = () => route.close();
+    byId("restart").onclick = byId("again").onclick = () => choose(ticket);
+    byId("advance").onclick = () => choose(destination());
+    result.oncancel = e => { e.preventDefault(); openTour(); };
+    const book = readBook();
+    let ticket = tour[unlocked(book)], runTime, streak, stars, focus, energy, coin;
+    function focusTime() {
+      if (waiting || end || focus || energy < 3) return;
+      energy = 0;
+      focus = 1.6;
+      sound(960, 0.4, 320);
+    }
+    function wind(time) {
+      return (ticket.wind || 0) * Math.sin(time * 1.8);
+    }
+    function updateKitchen() {
+      bowls.forEach((b, i) => b.x = bowlPosition(ticket, i, runTime) * W);
+    }
+    function coinX() {
+      return W * (0.5 + 0.305 * Math.sin(runTime * 1.65 - 0.9));
+    }
     function sound(hz, duration = 0.16, to = hz, delay = 0, pan = 0) {
       if (!audio || muted) return;
       const o = audio.createOscillator(),
@@ -147,11 +227,12 @@
       floor = H - 88;
       peg = { x: W / 2, y: H * 0.58 };
       bowls = [0.26, 0.74].map((k) => ({ x: k * W, y: 210, pop: 0 }));
+      updateKitchen();
     }
     function spawn(side, extra = false) {
       const mass = serial++ % 2 ? 1.55 : 1;
       buns.push({
-        x: bowls[side].x,
+        x: W * (side ? 0.74 : 0.26),
         y: extra ? 270 : 315,
         vx: 0,
         vy: 0,
@@ -165,33 +246,39 @@
       });
     }
     function next(keepStrand = false) {
-      if (!keepStrand || served >= 6) {
+      if (!keepStrand || served >= ticket.quota) {
         rope = null;
         pointer = null;
       }
       heat = 1;
       buns = [];
       previous = null;
-      if (served >= 6 || tears >= 3) {
-        endedAt = clock;
-        end = served >= 6 ? "Order up!" : "Out of dough!";
-        refreshBest();
-        if (score > best) {
-          best = score;
-          try {
-            localStorage.setItem("noodleball.best", best);
-          } catch {}
-        }
-        (served >= 6 ? [520, 660, 780, 1040] : [320, 250, 150]).forEach(
+      if (served >= ticket.quota || tears >= 3) {
+        stars = stamp(book, ticket, served, tears, score);
+        end = !stars ? "Out of dough!" : ticket.index === tour.length - 1 ? "Tour complete!" : "Order up!";
+        best = record(book, ticket).score;
+        showResult();
+        (served >= ticket.quota ? [520, 660, 780, 1040] : [320, 250, 150]).forEach(
           (n, i) => sound(n, 0.3, n, i * 0.12),
         );
       } else {
         round++;
+        coin = true;
         spawn(round % 2);
+        if (ticket.pairs && round % ticket.pairs === 0 && served + 1 < ticket.quota)
+          spawn(1 - round % 2);
       }
     }
-    let ripple = null, bankFlash = 0, bankSide = 0, endedAt = 0;
-    function reset() {
+    let ripple = null, bankFlash = 0, bankSide = 0;
+    function reset(selected = ticket) {
+      ticket = selected;
+      const district = districts[ticket.district];
+      document.body.style.setProperty("--accent", district.accent);
+      document.body.style.setProperty("--sky", district.sky[1]);
+      best = record(book, ticket).score;
+      runTime = streak = stars = focus = 0;
+      energy = 3;
+      updateKitchen();
       keys.clear();
       ripple = null;
       bankFlash = 0;
@@ -367,7 +454,8 @@
         }
       }
     }
-    function flight(b) {
+    function flight(b, time = runTime) {
+      if (b.vy < 0) b.vx += wind(time) * tick;
       b.vy += tick * gravity;
       b.x += b.vx * tick;
       b.y += b.vy * tick;
@@ -379,8 +467,9 @@
       }
       return 0;
     }
-    function target(b) {
-      return bowls.find(v => Math.abs(b.x - v.x) < W * 0.112 + 18);
+    function target(b, time = runTime) {
+      return bowls.find((v, i) => lidOpen(ticket, i, time) &&
+        Math.abs(b.x - bowlPosition(ticket, i, time) * W) < W * 0.112 + 18);
     }
     function hitsBell(b, cooldown = bell) {
       return b.vy < 0 && !cooldown && Math.hypot(b.x - peg.x, b.y - 268) < b.r + 34;
@@ -416,6 +505,7 @@
       shake = 10;
       freeze = 0.065;
       sound(185, 0.32, 36);
+      streak = 0;
       tears++;
       next();
     }
@@ -423,7 +513,9 @@
       const double =
         previous && previous.shot === b.shot && previous.bowl !== bowl;
       previous = { shot: b.shot, bowl };
-      const points = (b.bank ? 150 : 100) * heat * (double ? 2 : 1);
+      const bonus = Math.min(streak++, 5) * 10;
+      energy = Math.min(3, energy + 1);
+      const points = (b.bank ? 150 : 100) * heat * (double ? 2 : 1) + bonus;
       score += points;
       served++;
       bowl.pop = 1;
@@ -448,7 +540,7 @@
         sound(320, 0.07, 90, 0.22);
       }
       buns.splice(buns.indexOf(b), 1);
-      if (!buns.length || served >= 6) next(true);
+      if (!buns.length || served >= ticket.quota) next(true);
     }
     function stretch(dt) {
       const lines = spans();
@@ -522,6 +614,9 @@
       bankFlash = Math.max(0, bankFlash - dt * 3);
       shake = Math.max(0, shake - 45 * dt);
       if (end || waiting) return;
+      runTime += dt;
+      focus = Math.max(0, focus - dt);
+      updateKitchen();
       if (pointer === "key" && rope) {
         aim = clamp(
           aim + dt * 190 * (keys.has("ArrowDown") - keys.has("ArrowUp")),
@@ -564,6 +659,13 @@
             sound(300, 0.1, 150);
           }
           if (b.vy < 0) {
+            if (coin && Math.hypot(b.x - coinX(), b.y - 382) <= b.r + 18) {
+              coin = false;
+              score += 75;
+              energy = 3;
+              burst(coinX(), 382, mint, "+75 FOCUS");
+              sound(1050, 0.18, 1680);
+            }
             if (hitsBell(b)) {
               const dx = b.x - peg.x, dy = b.y - 268;
               const d = Math.hypot(dx, dy) || 1;
@@ -580,6 +682,10 @@
               if (bowl) {
                 serve(b, bowl);
                 return;
+              }
+              if (ticket.lids) {
+                burst(b.x, 230, red, "BLOCKED");
+                sound(260, 0.16, 95);
               }
               impact(b, 0, 1, 0.45, 0.15);
               b.y = 211;
@@ -606,18 +712,9 @@
     }
     canvas.onpointerdown = (e) => {
       if (pointer !== null) return;
-      const rect = canvas.getBoundingClientRect(),
-        [x, y] = point(e);
-      if (((e.clientY - rect.top) * H) / rect.height < 85) {
-        if (x > W - 78) muted = !muted;
-        else if (x < 78) reset();
-        return;
-      }
+      if (end || route.open) return;
+      const [x, y] = point(e);
       unlock();
-      if (end) {
-        reset();
-        return;
-      }
       pointer = e.pointerId;
       canvas.setPointerCapture(pointer);
       begin(x, y);
@@ -633,6 +730,18 @@
         };
     window.onkeydown = (e) => {
       const k = e.code;
+      if (k === "KeyT" && !e.repeat) {
+        if (route.open) route.close();
+        else openTour();
+        return;
+      }
+      if (k === "KeyR" && !e.repeat) {
+        choose(ticket);
+        return;
+      }
+      if (route.open || result.open) return;
+      if (k === "KeyF" && !e.repeat) focusTime();
+      if (k === "Space" && e.target.matches("button:focus-visible")) return;
       if (
         ![
           "Space",
@@ -649,13 +758,8 @@
       if (e.repeat) return;
       keys.add(k);
       unlock();
-      if (k === "KeyR") reset();
-      if (k === "KeyM") muted = !muted;
+      if (k === "KeyM") toggleAudio();
       if (k === "Space" && pointer === null) {
-        if (end) {
-          reset();
-          return;
-        }
         pointer = "key";
         aim = 0;
         begin(26, peg.y + 85);
@@ -760,16 +864,7 @@
     }
     function market() {
       const t = reduced.matches ? 0 : clock;
-      glow(W / 2, floor, W * 0.76, "#ff672b70");
-      // Distant rooflines, lit windows and paper screens.
-      for (let i = 0; i < W / 66; i++) {
-        local(i * 66, floor - 84 - (i * 71) % 112, () => {
-          box(0, 0, 65, 210, 0, "#41182acc");
-          path("M-9 3 Q5 2 15 -16 H49 Q62 2 75 3 L67 8 H0 Z", "#37172a");
-          for (let j = 0; j < 4; j++)
-            box(8 + j * 13, 16, 8, 23, 1, (j + i) % 3 ? "#ff8f4840" : "#ffb44d15");
-        });
-      }
+      skyline(t);
       for (const edge of [0, W]) {
         const dir = edge ? -1 : 1;
         lantern(edge + dir * (W > 600 ? 67 : 32), W > 600 ? 338 : 303, W > 600 ? 1 : 0.52, t);
@@ -787,9 +882,7 @@
     function field() {
       c.lineCap = c.lineJoin = "round";
       const g = c.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, "#24142b");
-      g.addColorStop(0.68, "#542336");
-      g.addColorStop(1, "#8f342d");
+      districts[ticket.district].sky.forEach((color, i) => g.addColorStop(i / 2, color));
       box(0, 0, W, H, 0, g);
       market();
       for (const x of [0, W]) {
@@ -812,26 +905,9 @@
       }
       box(0, 0, W, 137, 0, "#221629");
       box(10, 86, W - 20, 52, 14, "#3c2231", "#99503e", 2);
-      for (let i = 0; i < 6; i++) {
-        const x = W / 2 + (i - 2.5) * 22;
-        oval(
-          x,
-          112,
-          8,
-          8,
-          served > i ? gold : ink,
-          served > i ? cream : "#986052",
-          2,
-        );
-      }
-      label("SERVED  " + served + "/6", W / 2 - 150, 113, 17);
-      label(
-        "TEARS  " + tears + "/3",
-        W / 2 + 150,
-        113,
-        17,
-        tears ? red : cream,
-      );
+      label(served + "/" + ticket.quota + " SERVED", 78, 113, 17);
+      label(number(ticket) + "  /  " + ticket.name.toUpperCase(), W / 2, 113, W < 535 ? 16 : 20, districts[ticket.district].accent);
+      label("TEARS  " + tears + "/3", W - 74, 113, 17, tears ? red : cream);
       local(W / 2, 47, () => {
         c.transform(1, 0, -0.15, 1, 0, 0);
         c.scale(Math.min(1.25, (W - 148) / 350), 1.12);
@@ -843,10 +919,8 @@
         oval(x, 44, 23, 23, "#492433", "#9e5145", 2);
         local(x, 44, () => {
           if (x === 44) {
-            c.beginPath();
-            c.arc(0, 0, 10, -1.9, 3.65);
-            paint(null, cream, 3);
-            path("M-3 -15 L-10 -8 L-1 -5Z", cream);
+            path("M-10 -7 H10 M-10 0 H10 M-10 7 H10", null, cream, 3);
+            label("TOUR", 0, 32, 13);
           } else {
             path("M-12 -4 H-7 L0 -10 V10 L-7 4 H-12Z", cream);
             path(
@@ -962,7 +1036,8 @@
       const p = { ...b, ...fire(b) };
       let bank = false, cooldown = bell;
       for (let i = 1; i < 180; i++) {
-        bank = !!flight(p) || bank;
+        const time = runTime + i * tick;
+        bank = !!flight(p, time) || bank;
         cooldown = Math.max(0, cooldown - tick);
         const chili = hitsBell(p, cooldown);
         if (chili || p.y <= 210 || p.vy >= 0) {
@@ -971,7 +1046,7 @@
             oval(p.x, p.y, 8, 8, null, cream, 2);
             break;
           }
-          const color = chili ? gold : p.vy < 0 && p.y <= 210 && target(p) ? mint : red;
+          const color = chili ? gold : p.vy < 0 && p.y <= 210 && target(p, time) ? mint : red;
           oval(p.x, p.y, 11, 11, ink, color, 3);
           if (chili || color === mint)
             local(p.x, p.y, () => path("M-5 0 L-1 4 L6 -4", null, color, 3));
@@ -1047,8 +1122,12 @@
       }
       box(0, H - 62, W, 62, 0, ink);
       label(String(score).padStart(5, "0"), 78, H - 30, 27, gold);
-      label("BEST  " + best, W - 78, H - 30, 17);
-      label("★  ×" + heat + "  ★", W / 2, H - 30, 20, mint);
+      label("PAR  " + ticket.goal, W - 78, H - 40, 16);
+      label("BEST  " + best, W - 78, H - 19, 15, gold);
+      const ready = energy === 3 || focus;
+      box(W / 2 - 82, H - 53, 164, 44, 22, ready ? mint : "#49334b");
+      label(focus ? "SLOW  " + focus.toFixed(1) : "FOCUS  " + energy + "/3", W / 2, H - 30, 19, ready ? ink : cream);
+      if (streak > 1) label(streak + " STREAK", 78, H - 13, 12, mint);
     }
     function guide() {
       if (waiting) {
@@ -1067,14 +1146,14 @@
           cream,
           3,
         );
-        label("DRAG UNDER THE BUN", peg.x, y + 48, 23, gold, 5);
-        label("Hold to catch  •  Release to serve", peg.x, y + 78, 18);
+        label(ticket.index === 0 ? "DRAG UNDER THE BUN" : ticket.tip, peg.x, y + 42, ticket.index === 0 ? 23 : 19, gold, 5);
+        label("Hold to catch  •  Release to serve", peg.x, y + 71, 18);
         label(
           matchMedia("(pointer: coarse)").matches || W < 520
             ? "Tilt toward the chili for an extra bun"
             : "SPACE hold   /   ← → aim   /   ↑ wrap",
           peg.x,
-          y + 106,
+          y + 96,
           15,
           "#ecac90",
         );
@@ -1107,6 +1186,7 @@
       field();
       bowls.forEach(bowlArt);
       bellArt();
+      kitchenArt();
       glow(peg.x, peg.y, rope?.hook ? 95 : 57, "#ffbe3766");
       oval(peg.x, peg.y + 6, 22, 22, ink);
       oval(peg.x, peg.y, 22, 22, "#ab5128", ink, 4);
@@ -1127,32 +1207,17 @@
           });
       }
       c.globalAlpha = 1;
-      if (end) {
-        const enter = reduced.matches ? 1 : clamp((clock - endedAt) * 4, 0, 1);
-        c.globalAlpha = enter;
-        box(0, 140, W, H - 202, 0, "#211222aa");
-        c.translate(0, 45 * (1 - enter) ** 3);
-        box(peg.x - 190, H / 2 - 111, 380, 222, 24, "#452033", gold, 4);
-        label(end, peg.x, H / 2 - 58, 39, gold);
-        label(
-          served + " served   •   " + score + " points",
-          peg.x,
-          H / 2 - 2,
-          21,
-        );
-        box(peg.x - 132, H / 2 + 31, 264, 52, 26, red);
-        label("PLAY AGAIN", peg.x, H / 2 + 58, 21);
-      }
+      if (focus && !end) box(4, 4, W - 8, H - 8, 4, null, mint, 8);
       c.restore();
     }
     let lastTime = performance.now(), accumulator = 0;
     function frame(now) {
-      if (window.frameElement?.inert || document.hidden) {
+      if (route.open || window.frameElement?.inert || document.hidden) {
         lastTime = now;
         requestAnimationFrame(frame);
         return;
       }
-      accumulator += clamp((now - lastTime) / 1000, 0, 1 / 20);
+      accumulator += clamp((now - lastTime) / 1000, 0, 1 / 20) * (focus && !end ? 0.45 : 1);
       lastTime = now;
       while (accumulator >= tick) {
         if (freeze > 0) freeze -= tick;
