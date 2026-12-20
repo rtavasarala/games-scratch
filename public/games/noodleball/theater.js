@@ -3,12 +3,12 @@ import { group, materials, place, reflections } from "./studio.js";
 import { kitchen } from "./kitchen.js";
 import { districts } from "./districts.js";
 
-async function mount(host) {
+async function mount(host, antialias = true) {
   const powerPreference = "high-performance";
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference }).catch(() => null);
   // Chrome can offer a CPU WebGPU adapter even with accelerated WebGL2.
   const forceWebGL = !adapter || adapter.info?.isFallbackAdapter === true;
-  const renderer = new T.WebGPURenderer({ antialias: true, alpha: false, powerPreference, forceWebGL });
+  const renderer = new T.WebGPURenderer({ antialias, alpha: false, powerPreference, forceWebGL });
   await renderer.init();
   // An incomplete HDR framebuffer can silently leave only the HUD visible.
   if (renderer.backend.isWebGLBackend) {
@@ -17,6 +17,10 @@ async function mount(host) {
       renderer.dispose();
       host.dataset.backend = "canvas";
       return;
+    }
+    if (antialias && !gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES)?.includes(renderer.samples)) {
+      renderer.dispose();
+      return mount(host, false);
     }
   }
   const scene = new T.Scene();
