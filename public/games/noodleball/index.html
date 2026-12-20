@@ -966,6 +966,11 @@
         cooldown = Math.max(0, cooldown - tick);
         const chili = hitsBell(p, cooldown);
         if (chili || p.y <= 210 || p.vy >= 0) {
+          // With multiple buns, contact can change the outcome after release.
+          if (buns.length > 1) {
+            oval(p.x, p.y, 8, 8, null, cream, 2);
+            break;
+          }
           const color = chili ? gold : p.vy < 0 && p.y <= 210 && target(p) ? mint : red;
           oval(p.x, p.y, 11, 11, ink, color, 3);
           if (chili || color === mint)
