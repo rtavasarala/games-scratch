@@ -199,3 +199,25 @@ test("pre-serve Focus stays armed until play begins", () => {
     assert.ok(focus < 1.6);
   `);
 });
+
+test("keyboard aim corrections keep both buns on their original lanes", () => {
+  for (const [w, h] of [[1280, 665], [390, 789]]) {
+    simulate(w, h, `
+      reset(tour[2]);
+      window.onkeydown({ code: "Space", target: {}, preventDefault() {} });
+      for (let i = 0; i < 115; i++) step(tick);
+      const positions = buns.map(b => b.x);
+      assert.ok(buns.every(b => b.span === 0));
+      for (const key of ["ArrowRight", "ArrowLeft"]) {
+        keys.add(key);
+        for (let i = 0; i < 10; i++) step(tick);
+        keys.delete(key);
+        step(tick);
+        buns.forEach((b, i) => assert.ok(Math.abs(b.x - positions[i]) < 0.01));
+      }
+      release();
+      for (let i = 0; i < 130; i++) step(tick);
+      assert.equal(served, 2);
+    `);
+  }
+});

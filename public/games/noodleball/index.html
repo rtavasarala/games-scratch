@@ -649,7 +649,12 @@
           170,
         );
         const direction = keys.has("ArrowRight") - keys.has("ArrowLeft");
-        if (direction) {
+        if (direction && buns.length > 1) {
+          const tilt = direction * Math.min(80, W * 0.12);
+          rope.a.x = 26;
+          rope.a.y = peg.y + 85 - tilt;
+          move(W - 26, peg.y + 85 + tilt);
+        } else if (direction) {
           const center = clamp(buns[0].x, 116, W - 116);
           rope.a.x = center - 100;
           const inward = direction * (peg.x - center) > 0;
