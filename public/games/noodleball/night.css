@@ -48,12 +48,12 @@ main button {
   min-height: 0;
   padding: 0;
   top: 0;
-  height: 10%;
-  width: max(11%, 48px);
+  height: max(10%, 44px);
+  width: max(15%, 48px);
 }
 #map { left: 0; }
 #sound { right: 0; }
-#focus { top: auto; bottom: 0; left: 32%; width: 36%; height: 7%; }
+#focus { top: auto; bottom: 0; left: 32%; width: 36%; height: max(7%, 44px); }
 dialog {
   color: inherit;
   width: min(94vw, 480px);
