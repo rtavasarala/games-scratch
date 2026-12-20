@@ -382,8 +382,8 @@
     function target(b) {
       return bowls.find(v => Math.abs(b.x - v.x) < W * 0.112 + 18);
     }
-    function hitsBell(b) {
-      return !bell && Math.hypot(b.x - peg.x, b.y - 268) < b.r + 34;
+    function hitsBell(b, cooldown = bell) {
+      return b.vy < 0 && !cooldown && Math.hypot(b.x - peg.x, b.y - 268) < b.r + 34;
     }
     function release() {
       pointer = null;
@@ -960,12 +960,13 @@
     }
     function trajectory(b) {
       const p = { ...b, ...fire(b) };
-      let bank = false;
+      let bank = false, cooldown = bell;
       for (let i = 1; i < 180; i++) {
         bank = !!flight(p) || bank;
-        const chili = hitsBell(p);
+        cooldown = Math.max(0, cooldown - tick);
+        const chili = hitsBell(p, cooldown);
         if (chili || p.y <= 210 || p.vy >= 0) {
-          const color = chili ? gold : p.y <= 210 && target(p) ? mint : red;
+          const color = chili ? gold : p.vy < 0 && p.y <= 210 && target(p) ? mint : red;
           oval(p.x, p.y, 11, 11, ink, color, 3);
           if (chili || color === mint)
             local(p.x, p.y, () => path("M-5 0 L-1 4 L6 -4", null, color, 3));
