@@ -28,7 +28,7 @@ export function reflections() {
         0.2 + key * 0.5 + rim * 2, 1], (w * y + x) * 4);
     }
   }
-  const map = new T.DataTexture(data, w, h, T.RGBAFormat, T.FloatType);
+  const map = new T.DataTexture(Uint16Array.from(data, T.DataUtils.toHalfFloat), w, h, T.RGBAFormat, T.HalfFloatType);
   map.mapping = T.EquirectangularReflectionMapping;
   map.needsUpdate = true;
   return map;
@@ -108,7 +108,7 @@ export function materials() {
   const grain = surface("grain"), soup = surface("soup");
   const porcelainMap = porcelain();
   const palette = {
-    wood: standard(0x8d381e, 0.55, 0, surface("wood")),
+    wood: standard(0x8d381e, 0.95, 0, surface("wood")),
     dark: standard(0x281a23, 0.43),
     gold: standard(0xffb430, 0.24, 0.72),
     ivory: standard(0xffefcd, 0.25),

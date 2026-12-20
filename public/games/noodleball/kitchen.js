@@ -63,7 +63,7 @@ function bowl(parent, m) {
   return (b, radius, open, time, reduced) => {
     body.scale.set(radius / 83, 1, Math.min(1, radius / 83));
     body.position.set(b.x, -b.y + (reduced ? 0 : 12 * Math.sin(Math.PI * b.pop)), 0);
-    body.rotation.x = 0.49;
+    body.rotation.x = 0.41;
     lid.visible = !open;
     broth.visible = open;
     broth.rotation.y = Math.sin(time * 0.7) * 0.21;
@@ -73,7 +73,7 @@ function bowl(parent, m) {
       p.position.set((i % 3 - 1) * 38 + Math.sin(t * 7 + i % 3) * 10,
         t * 76 + 5, Math.sin(i * 9) * 25);
       p.scale.set(32 + t * 40, 47 + t * 32, 1);
-      p.material.opacity = Math.sin(t * Math.PI) * 0.22;
+      p.material.opacity = Math.sin(t * Math.PI) * 0.145;
     });
   };
 }
@@ -100,7 +100,7 @@ function strand(parent, m) {
       path.getTangent(i / sections, tangent);
       for (let j = 0; j <= sides; j++) {
         const angle = j * tau / sides, k = i * (sides + 1) + j;
-        const x = -tangent.y * Math.cos(angle), y = tangent.x * Math.cos(angle), z = Math.sin(angle);
+        const x = -tangent.y * Math.cos(angle), y = tangent.x * Math.cos(angle), z = -Math.sin(angle);
         normal.setXYZ(k, x, y, z);
         position.setXYZ(k, center.x + 7 * x, center.y + 7 * y, 7 * z);
       }
@@ -148,6 +148,11 @@ export function kitchen(root, m) {
   box(coin, m.dark, 0, 0, 5, 10, 10, 2);
   glow(coin, m.halo, 0xffbe20, 85, 0.53, 0, 0, -5);
   const pool = mesh(root, new T.PlaneGeometry(1, 100, 110, 8), m.broth);
+  const scallions = Array.from({ length: 14 }, () => {
+    const onion = ring(root, m.green, 7, 2, 0, 0, 4);
+    onion.scale.y = 0.5;
+    return onion;
+  });
   const base = pool.geometry.attributes.position;
   const rail = group(root);
   for (const x of [-1, 1]) {
@@ -166,11 +171,18 @@ export function kitchen(root, m) {
     m.broth.normalMap.offset.set(t * 0.017, t * 0.04);
     bowls.forEach((update, i) => update(s.bowls[i], s.W * 0.112 + 14, s.open[i], t, s.reduced));
     buns.forEach((update, i) => update(s.buns[i], t, s.waiting, s.reduced));
-    strands.forEach((update, i) => update(s.spans[i], s.rope?.springs[i]));
+    const demo = s.waiting ? [{ x: 45, y: s.peg.y + 86 }, { x: s.W - 45, y: s.peg.y + 86 }] : null;
+    if (demo) {
+      const pulse = Math.sin(t * 2) * 4;
+      strands[0](demo, { y: [0, 2, 4 + pulse, 2, 0], stress: 0 });
+      strands[1](null);
+    } else {
+      strands.forEach((update, i) => update(s.spans[i], s.rope?.springs[i]));
+    }
     sticks.forEach((stick, i) => {
-      stick.visible = !!s.rope;
+      stick.visible = !!s.rope || s.waiting;
       if (stick.visible) {
-        const end = i ? s.rope.z : s.rope.a;
+        const end = demo ? demo[i] : i ? s.rope.z : s.rope.a;
         stick.position.set(end.x, -end.y, 0);
       }
     });
@@ -191,7 +203,13 @@ export function kitchen(root, m) {
       const x = i * s.W / 110;
       const age = s.ripple && !s.reduced ? s.clock - s.ripple.time : 3;
       const d = Math.abs(x - (s.ripple?.x ?? 0)) - age * 370;
-      base.setY(i, 50 + 4 * Math.sin(x / 32 + t * 4) + 24 * Math.exp(-age * 3 - d * d / 2300));
+      const wave = 4 * Math.sin(x / 32 + t * 4) + 24 * Math.exp(-age * 3 - d * d / 2300);
+      base.setY(i, 50 + wave);
+      if (i % 8 === 3) {
+        const onion = scallions[Math.floor(i / 8)];
+        onion.position.set(x + 7 * Math.cos(t + i), -s.floor - 11 + wave, 4);
+        onion.rotation.z = Math.sin(t + i) * 0.3;
+      }
     }
     base.needsUpdate = true;
     pool.geometry.computeVertexNormals();

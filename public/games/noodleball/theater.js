@@ -4,24 +4,28 @@ import { kitchen } from "./kitchen.js";
 import { districts } from "./districts.js";
 
 async function mount(host) {
-  const renderer = new T.WebGPURenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
+  const powerPreference = "high-performance";
+  const adapter = await navigator.gpu?.requestAdapter({ powerPreference }).catch(() => null);
+  // Chrome can offer a CPU WebGPU adapter even with accelerated WebGL2.
+  const forceWebGL = !adapter || adapter.info?.isFallbackAdapter === true;
+  const renderer = new T.WebGPURenderer({ antialias: true, alpha: false, powerPreference, forceWebGL });
   await renderer.init();
   const scene = new T.Scene();
   scene.environment = reflections();
-  scene.environmentIntensity = 0.65;
+  scene.environmentIntensity = 0.54;
   scene.fog = new T.Fog(0x29132a, 1560, 3270);
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.04;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
-  scene.add(new T.HemisphereLight(0xffefde, 0xff988a, 0.63));
-  const key = place(scene, new T.DirectionalLight(0xffe2bd, 2.24), -435, 654, 715);
+  scene.add(new T.HemisphereLight(0xffefde, 0xff988a, 0.52));
+  const key = place(scene, new T.DirectionalLight(0xffe2bd, 1.83), -435, 654, 715);
   key.castShadow = true;
   Object.assign(key.shadow.camera, { left: -770, right: 770, top: 700, bottom: -700, near: 10, far: 2300 });
   key.shadow.mapSize.set(1536, 1536);
   key.shadow.bias = -0.0003;
   key.shadow.normalBias = 0.85;
-  place(scene, new T.DirectionalLight(0x99dfff, 2.1), 160, 213, -333);
+  place(scene, new T.DirectionalLight(0x99dfff, 1.35), 160, 213, -333);
   const camera = new T.PerspectiveCamera(35, 1, 10, 4500);
   const distance = 1450;
   const stage = group(scene);

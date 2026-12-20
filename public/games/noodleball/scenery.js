@@ -81,9 +81,11 @@ function kitchenArt(gpu = false) {
       box(b.x - 45, 166, 90 * fraction, 7, 4, fraction < 0.25 ? red : mint);
     } else local(b.x, b.y, () => {
       c.scale((W * 0.112 + 14) / 84, 1);
-      box(-14, -41, 28, 22, 8, gold, ink, 4);
-      if (!gpu) path("M-84 0 Q-78 -33 0 -33 Q78 -33 84 0Z", "#745068", ink, 5);
-      box(-88, -9, 176, 15, 7, "#a97870", ink, 4);
+      if (!gpu) {
+        box(-14, -41, 28, 22, 8, gold, ink, 4);
+        path("M-84 0 Q-78 -33 0 -33 Q78 -33 84 0Z", "#745068", ink, 5);
+        box(-88, -9, 176, 15, 7, "#a97870", ink, 4);
+      }
       oval(0, 3, 19, 19, red, ink, 3);
       path("M-7 -4 L7 10 M7 -4 L-7 10", null, cream, 5);
     });
