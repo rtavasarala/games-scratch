@@ -69,7 +69,7 @@ function skyline(time) {
   }
 }
 
-function kitchenArt() {
+function kitchenArt(gpu = false) {
   if (ticket.slide) {
     for (const side of [0.26, 0.74])
       box((side - 0.12) * W, 262, W * 0.24, 5, 3, "#ffdb9777");
@@ -81,9 +81,11 @@ function kitchenArt() {
       box(b.x - 45, 166, 90 * fraction, 7, 4, fraction < 0.25 ? red : mint);
     } else local(b.x, b.y, () => {
       c.scale((W * 0.112 + 14) / 84, 1);
-      box(-14, -41, 28, 22, 8, gold, ink, 4);
-      path("M-84 0 Q-78 -33 0 -33 Q78 -33 84 0Z", "#745068", ink, 5);
-      box(-88, -9, 176, 15, 7, "#a97870", ink, 4);
+      if (!gpu) {
+        box(-14, -41, 28, 22, 8, gold, ink, 4);
+        path("M-84 0 Q-78 -33 0 -33 Q78 -33 84 0Z", "#745068", ink, 5);
+        box(-88, -9, 176, 15, 7, "#a97870", ink, 4);
+      }
       oval(0, 3, 19, 19, red, ink, 3);
       path("M-7 -4 L7 10 M7 -4 L-7 10", null, cream, 5);
     });
@@ -99,7 +101,7 @@ function kitchenArt() {
         local(i * 15 - 18, 0, () => path("M0 -7 L7 0 L0 7", null, i < Math.abs(strength) * 3 ? mint : "#574153", 4));
     });
   }
-  if (coin) local(coinX(), 382, () => {
+  if (coin && !gpu) local(coinX(), 382, () => {
     glow(0, 0, 50, "#ffdd5755");
     if (!reduced.matches) c.scale(0.65 + 0.35 * Math.cos(clock * 4), 1);
     oval(0, 0, 18, 18, "#e38a2d", ink, 4);
@@ -163,7 +165,7 @@ function chiliPreview() {
   label("CHILI  +1 BUN", peg.x, 320, 17, gold);
 }
 
-function landmark() {
+function landmark(gpu = false) {
   if (ticket.district === 0) {
     for (const x of [16, W - 16]) {
       box(x - 6, 310, 12, 120, 6, gold, ink, 2);
@@ -173,7 +175,7 @@ function landmark() {
   }
   if (ticket.district === 2) {
     const { x, y, radius } = moonGate();
-    oval(x, y, radius, radius, "#ffd89829", "#ffd898b3", 4);
+    if (!gpu) oval(x, y, radius, radius, "#ffd89829", "#ffd898b3", 4);
     local(x, y, () => {
       path("M-10 5 L0 -6 L10 5 M-10 -6 L0 -17 L10 -6", null, cream, 4);
       label("LIFT", 0, 21, 14, cream, 4);
