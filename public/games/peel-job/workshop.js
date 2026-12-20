@@ -229,25 +229,24 @@ export function workshop(scene, accent, assets) {
     o.rotation.x = -Math.PI / 2;
     return o;
   }
-  // Collapse repeated machined parts in a rigid assembly into single draw calls.
+  // Bake rigid siblings together to avoid compiling per-instance shader variants.
   function batch(root) {
     const sets = new Map();
     for (const obj of root.children) {
       if (!obj.isMesh || obj.material.transparent) continue;
-      const key = obj.geometry.id + "/" + obj.material.id;
+      const key = obj.material.id + "/" + !!obj.geometry.index;
       if (!sets.has(key)) sets.set(key, []);
       sets.get(key).push(obj);
     }
     for (const parts of sets.values()) {
       if (parts.length < 3) continue;
-      const first = parts[0],
-        inst = use(new T.InstancedMesh(first.geometry, first.material, parts.length));
-      parts.forEach((part, i) => {
+      const geometries = parts.map((part) => {
         part.updateMatrix();
-        inst.setMatrixAt(i, part.matrix);
-        root.remove(part);
+        return part.geometry.clone().applyMatrix4(part.matrix);
       });
-      root.add(inst);
+      const geometry = T.mergeGeometries(geometries);
+      root.remove(...parts);
+      root.add(new T.Mesh(use(geometry), parts[0].material));
     }
   }
   function dispose() {

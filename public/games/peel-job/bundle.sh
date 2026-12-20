@@ -7,7 +7,7 @@ trap 'rm -rf "$tmp"' EXIT
 npm install --prefix "$tmp" --ignore-scripts three@0.180.0 esbuild@0.25.11
 cat > "$tmp/engine.mjs" <<'ENTRY'
 export {
-  WebGPURenderer, Scene, PerspectiveCamera, Mesh, Group, InstancedMesh,
+  WebGPURenderer, Scene, PerspectiveCamera, Mesh, Group,
   MeshStandardMaterial, MeshPhysicalMaterial, MeshBasicMaterial,
   BoxGeometry, CylinderGeometry, SphereGeometry, PlaneGeometry, TorusGeometry,
   CanvasTexture, SRGBColorSpace, RepeatWrapping, EquirectangularReflectionMapping,
@@ -16,6 +16,7 @@ export {
   ACESFilmicToneMapping
 } from 'three/webgpu'
 export { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+export { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 ENTRY
 "$tmp/node_modules/.bin/esbuild" "$tmp/engine.mjs" --format=esm --bundle --minify --outfile="$tmp/three.js"
 sed 's/[[:blank:]]*$//' "$tmp/three.js" > three.js
