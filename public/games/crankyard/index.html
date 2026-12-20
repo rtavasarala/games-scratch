@@ -416,8 +416,8 @@
     #next { background: var(--mint); color: var(--ink); }
     @media (max-aspect-ratio: 6/5) {
       main { width: min(96vw, 51svh); }
-      h1 { font-size: 7.3cqw; }
-      #tour { font-size: 3.4cqw; padding: 0 .6em; }
+      h1 { font-size: 6.6cqw; }
+      #tour { font-size: 3.1cqw; padding: 0 .5em; white-space: nowrap; }
       .strip {
         flex-direction: column;
         font-size: 4cqw;
@@ -430,6 +430,27 @@
       #egg { height: 23cqw; }
       #route { grid-template-columns: 1fr 1fr; }
       #route button { padding: 3px; }
+    }
+    @media (min-aspect-ratio: 19/10) and (max-height: 480px) {
+      main { width: min(96vw, 185svh); }
+      header { height: 7cqw; }
+      h1 { font-size: 4.2cqw; }
+      nav button { width: 5.7cqw; height: 5.7cqw; }
+      #tour { font-size: 2.2cqw; }
+      .strip { margin-bottom: .8cqw; font-size: 2cqw; }
+      section { grid-template-columns: 46fr 52fr; }
+      aside {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1cqw;
+        padding: 1cqw;
+        font-size: 2cqw;
+      }
+      #hint { grid-column: span 2; }
+      #collect, #focus { height: 5.3cqw; }
+      #egg { height: 13cqw; }
+      label { font-size: 1.6cqw; }
+      footer { display: none; }
     }
     @media (prefers-reduced-motion: reduce) {
       * { animation: none !important; }
