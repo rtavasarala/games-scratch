@@ -114,3 +114,28 @@ test("all shifts start meshed and finish with finite physics", () => {
     finished && round === level.drops`), true);
   }
 });
+
+test("winding applies torque over time and meshed shafts follow their tooth ratio", () => {
+  const play = cabinet();
+  assert.ok(play(`wind(gears[0],830);
+    gears[0].twist > 0 && gears[0].speed === 0`));
+  assert.ok(play(`step(1/180);
+    const first = gears[0].speed;
+    step(1/180);
+    const [large,small] = gears;
+    first > 0 && large.speed > first && large.speed === -small.speed &&
+    Math.abs(large.phase * large.teeth + small.phase * small.teeth) < 1e-10`));
+  assert.ok(play(`move(small); large.speed === -small.speed &&
+    !train(large).signs.has(gears[2])`));
+});
+
+test("an off-center beetle impact transfers momentum to a swinging bell", () => {
+  const play = cabinet();
+  assert.ok(play(`const b = bells[0], [x,y] = bellCenter(b);
+    Object.assign(bug, { x: x+42, y, vx: -600, vy: 0 });
+    roundContact(x,y,b.radius,.81,.34,b,false);
+    b.speed > 0 && bug.vx > 0 &&
+    Math.abs(b.r * (b.rimMass * b.speed - bug.vx - 600) +
+      (bug.r + b.radius) * bug.vy + bug.r ** 2 * bug.spin / 2) < 1e-8`));
+  assert.ok(play("for (let i=0;i<1800;i++) swing(b,1/180); Math.abs(b.angle)<.1"));
+});
