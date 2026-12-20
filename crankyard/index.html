@@ -765,7 +765,13 @@
         if (!p.msg) p.vy += 680 * dt;
       }
       particles = particles.filter((p) => p.life > 0);
-      const locked = train(gears[0]).locked || gears.some((g) => g.stall > 0);
+      const locked = train(gears[0]).locked;
+      const stalled = new Set();
+      for (const g of gears) {
+        if (g.stall > 0) {
+          for (const h of train(g).signs.keys()) stalled.add(h);
+        }
+      }
       if (locked) {
         const prev = jam;
         jam += dt / 2.8;
@@ -788,7 +794,7 @@
       for (const g of gears) {
         g.kick = Math.max(0, g.kick - dt);
         g.stall = Math.max(0, g.stall - dt);
-        if (locked) continue;
+        if (locked || stalled.has(g)) continue;
         g.counter = Math.max(0, g.counter - dt);
         if (!g.free) g.a += (g.speed / g.r) * dt;
         g.speed *= Math.exp(-dt * 0.85);
@@ -811,7 +817,7 @@
       bug.vy += 330 * dt;
       bug.x += bug.vx * dt;
       bug.y += bug.vy * dt;
-      for (const g of gears) collide(g, true, locked);
+      for (const g of gears) collide(g, true, locked || stalled.has(g));
       for (const g of gears) collide(g, false, locked);
       const edge = 25 + bug.r;
       if (bug.x < edge || bug.x > 680 - edge) {
