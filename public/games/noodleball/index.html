@@ -15,13 +15,13 @@
       height: 100dvh;
       display: grid;
       place-items: center;
-      background-color: #10252b;
+      background-color: #210f20;
       background-image: radial-gradient(
         circle at bottom,
         transparent 43%,
-        #234046 44% 48%,
+        #381927 44% 48%,
         transparent 49% 58%,
-        #234046 59% 63%,
+        #381927 59% 63%,
         transparent 64%
       );
       background-size: 64px 32px;
@@ -157,6 +157,7 @@
         vy: 0,
         r: mass > 1 ? 34 : 28,
         mass,
+        readyAt: clock + (round > 0 && !extra ? 0.42 : 0),
         squish: 0,
         span: -1,
         shot: null,
@@ -172,6 +173,7 @@
       buns = [];
       previous = null;
       if (served >= 6 || tears >= 3) {
+        endedAt = clock;
         end = served >= 6 ? "Order up!" : "Out of dough!";
         refreshBest();
         if (score > best) {
@@ -188,7 +190,12 @@
         spawn(round % 2);
       }
     }
+    let ripple = null, bankFlash = 0, bankSide = 0, endedAt = 0;
     function reset() {
+      keys.clear();
+      ripple = null;
+      bankFlash = 0;
+      for (const bowl of bowls) bowl.pop = 0;
       fx = [];
       served = tears = score = serial = shot = freeze = shake = bell = aim = 0;
       round = -1;
@@ -200,7 +207,7 @@
     reset();
     window.onresize = resize;
     function burst(x, y, color, label = "") {
-      for (let i = 0; i < 15; i++) {
+      for (let i = 0; i < (reduced.matches ? 3 : 15); i++) {
         const a = i * 2.4,
           s = 90 + Math.random() * 220;
         fx.push({
@@ -214,7 +221,8 @@
       }
       if (label) fx.push({ x, y, vx: 0, vy: -64, color, label, life: 0.88 });
     }
-    const segments = 12;
+    const segments = 12, gravity = 980, tick = 1 / 120;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     function spring() {
       return {
         y: Array(segments + 1).fill(0),
@@ -298,12 +306,14 @@
         rope.down = 0;
       }
     }
+    function charge(b) {
+      return clamp((clock - b.caught) / 0.75, 0, 1);
+    }
     function fire(b) {
       const line = spans()[b.span],
         [a, z] = line,
         s = rope.springs[b.span],
         n = node(b, line);
-      const length = Math.hypot(z.x - a.x, z.y - a.y);
       const slope =
         (z.y - a.y) / (z.x - a.x || 1) +
         clamp(
@@ -311,12 +321,69 @@
           -0.065,
           0.065,
         );
-      const speed = clamp(
-        855 - length * 0.22 + s.y[n] * 1.6 - s.v[n] * 0.18,
-        660,
-        1060,
-      );
-      return { vx: clamp(slope, -0.8, 0.8) * speed, vy: -speed };
+      // Preloaded sling: stored elastic energy is shared by bun and strand.
+      const draw = 92 + 30 * charge(b) + clamp(s.y[n], 0, 50) * 0.24;
+      const speed = draw * Math.sqrt(190 / (1 + b.mass));
+      const tilt = clamp(slope, -1, 1);
+      const normal = speed / Math.hypot(1, tilt);
+      return { vx: tilt * normal, vy: -normal - 0.12 * s.v[n] };
+    }
+    // Unit normal points into the bun. Limit sliding friction by the
+    // normal impulse, with zero inverse mass for fixed surfaces.
+    function impact(b, nx, ny, bounce, friction, other = null) {
+      const dx = b.vx - (other?.vx ?? 0), dy = b.vy - (other?.vy ?? 0);
+      const closing = -(dx * nx + dy * ny);
+      if (closing <= 0) return 0;
+      const inverse = 1 / b.mass + (other ? 1 / other.mass : 0);
+      const j = (1 + bounce) * closing / inverse;
+      const slide = clamp((dx * ny - dy * nx) / inverse, -friction * j, friction * j);
+      const x = nx * j - ny * slide, y = ny * j + nx * slide;
+      b.vx += x / b.mass;
+      b.vy += y / b.mass;
+      b.squish = Math.min(1, closing / 600);
+      if (other) {
+        other.vx -= x / other.mass;
+        other.vy -= y / other.mass;
+        other.squish = b.squish;
+      }
+      return closing;
+    }
+    function collideBuns() {
+      for (let i = 0; i < buns.length; i++) {
+        const a = buns[i];
+        for (let k = i + 1; k < buns.length; k++) {
+          const b = buns[k];
+          if (a.span >= 0 || b.span >= 0) continue;
+          const dx = a.x - b.x, dy = a.y - b.y;
+          const d = Math.hypot(dx, dy), overlap = a.r + b.r - d;
+          if (overlap <= 0) continue;
+          const nx = d ? dx / d : 1, ny = d ? dy / d : 0;
+          const offset = overlap * b.mass / (a.mass + b.mass);
+          a.x += nx * offset;
+          a.y += ny * offset;
+          b.x -= nx * (overlap - offset);
+          b.y -= ny * (overlap - offset);
+          if (impact(a, nx, ny, 0.58, 0.16, b) > 100) sound(240, 0.09, 95);
+        }
+      }
+    }
+    function flight(b) {
+      b.vy += tick * gravity;
+      b.x += b.vx * tick;
+      b.y += b.vy * tick;
+      const limit = b.r + 12;
+      const side = b.x < limit ? 1 : b.x > W - limit ? -1 : 0;
+      if (side) {
+        b.x = clamp(b.x, limit, W - limit);
+        if (impact(b, side, 0, 0.81, 0.09) > 60) return side;
+      }
+      return 0;
+    }
+    function target(b) {
+      return bowls.find(v => Math.abs(b.x - v.x) < W * 0.112 + 18);
+    }
+    function hitsBell(b, cooldown = bell) {
+      return b.vy < 0 && !cooldown && Math.hypot(b.x - peg.x, b.y - 268) < b.r + 34;
     }
     function release() {
       pointer = null;
@@ -324,13 +391,17 @@
       shot++;
       for (const b of buns) {
         if (b.span < 0) continue;
-        Object.assign(b, fire(b), { span: -1, squish: 1, shot });
+        Object.assign(b, fire(b), { span: -1, squish: 1, shot, bank: false });
         burst(b.x, b.y + b.r, gold);
       }
       sound(160, 0.22, rope.hook ? 980 : 520);
       rope = null;
     }
-    function tear() {
+    function tear(b) {
+      if (b) {
+        ripple = { x: b.x, time: clock };
+        burst(b.x, floor, "#ff883c");
+      }
       burst(W / 2, floor - 30, red, "TEAR!");
       if (rope)
         for (const v of [rope.a, rope.z])
@@ -352,7 +423,7 @@
       const double =
         previous && previous.shot === b.shot && previous.bowl !== bowl;
       previous = { shot: b.shot, bowl };
-      const points = 100 * heat * (double ? 2 : 1);
+      const points = (b.bank ? 150 : 100) * heat * (double ? 2 : 1);
       score += points;
       served++;
       bowl.pop = 1;
@@ -360,7 +431,7 @@
         bowl.x,
         bowl.y - 15,
         gold,
-        (double ? "DOUBLE! " : "") + "+" + points,
+        (double ? "DOUBLE! " : b.bank ? "BANK! " : "") + "+" + points,
       );
       sound(
         double ? 1174 : 880,
@@ -385,7 +456,7 @@
         if (b.span < 0) continue;
         const line = lines[b.span],
           n = node(b, line);
-        rope.springs[b.span].v[n] += dt * 5600 * b.mass;
+        rope.springs[b.span].v[n] += dt * gravity * b.mass / 0.2;
       }
       for (const [i, [a, z]] of lines.entries()) {
         const s = rope.springs[i],
@@ -425,10 +496,13 @@
         )
           continue;
         const gap = surface(b, line, s) - b.y - b.r;
-        if (gap > 7 || gap < -70) continue;
+        if (gap > 7 || gap < -b.r) continue;
         b.span = i;
+        b.caught = clock;
         b.squish = 1;
-        s.v[node(b, line)] += Math.min(1250, b.vy * 1.5) * b.mass;
+        const n = node(b, line);
+        s.v[n] = (0.2 * s.v[n] + b.mass * b.vy) / (0.2 + b.mass);
+        b.vx = b.vy = 0;
         sound(115, 0.17, 58);
         burst(b.x, b.y + b.r, gold);
         return;
@@ -445,6 +519,7 @@
       fx = fx.filter((f) => f.life > 0);
       for (const bowl of bowls) bowl.pop = Math.max(0, bowl.pop - dt * 3);
       bell = Math.max(0, bell - dt);
+      bankFlash = Math.max(0, bankFlash - dt * 3);
       shake = Math.max(0, shake - 45 * dt);
       if (end || waiting) return;
       if (pointer === "key" && rope) {
@@ -457,9 +532,12 @@
         if (direction) {
           const center = clamp(buns[0].x, 116, W - 116);
           rope.a.x = center - 100;
-          const tilt =
-            direction *
-            Math.min(80, (90 * Math.abs(peg.x - center)) / (peg.y - 210));
+          const inward = direction * (peg.x - center) > 0;
+          const distance = inward ? Math.abs(peg.x - center)
+            : (Math.min(center, W - center) - buns[0].r - 12) * (1 + 1 / 0.81);
+          const height = peg.y + 85 - buns[0].r - (inward ? 268 : 210);
+          const drop = inward ? 60 : (145 + distance * 0.15) * buns[0].mass;
+          const tilt = direction * Math.min(100, 100 * distance / (height + drop));
           rope.a.y = peg.y + 85 - tilt;
           move(center + 100, peg.y + 85 + tilt);
         } else {
@@ -470,54 +548,54 @@
       }
       if (rope && !stretch(dt)) return;
       for (const b of [...buns]) {
+        if (clock < b.readyAt) continue;
         b.squish = Math.max(0, b.squish - dt * 5);
         if (b.span >= 0) {
           const line = spans()[b.span];
           b.x = mix(line[0].x, line[1].x, fraction(b, line));
           b.y = surface(b, line, rope.springs[b.span]) - b.r;
         } else {
-          b.vy += dt * (b.shot ? 560 : 335);
-          b.x += b.vx * dt;
-          b.y += b.vy * dt;
-          if (b.x < b.r + 12 || b.x > W - b.r - 12) {
-            b.x = clamp(b.x, b.r + 12, W - b.r - 12);
-            b.vx *= -0.87;
+          const side = flight(b);
+          if (side) {
+            bankSide = side;
+            bankFlash = 1;
+            b.bank = true;
+            burst(b.x - side * b.r, b.y, mint);
             sound(300, 0.1, 150);
           }
           if (b.vy < 0) {
-            if (!bell && Math.hypot(b.x - peg.x, b.y - 268) < b.r + 34) {
+            if (hitsBell(b)) {
+              const dx = b.x - peg.x, dy = b.y - 268;
+              const d = Math.hypot(dx, dy) || 1;
+              impact(b, dx / d, dy / d, 0.48, 0.18);
               bell = 0.65;
               heat++;
               burst(peg.x, 260, red, "×" + heat + " HOT!");
-              b.vy = 130;
-              b.vx = (b.x < peg.x ? -1 : 1) * W * 0.34;
-              spawn(b.vx < 0 ? 1 : 0, true);
+              if (buns.length < 4) spawn(b.vx < 0 ? 1 : 0, true);
               sound(620, 0.32, 1400);
               shake = 4;
               freeze = 0.035;
             } else if (b.y <= 210) {
-              const bowl = bowls.find(
-                (v) => Math.abs(b.x - v.x) < W * 0.112 + 18,
-              );
+              const bowl = target(b);
               if (bowl) {
                 serve(b, bowl);
                 return;
               }
-              b.vy = 100;
+              impact(b, 0, 1, 0.45, 0.15);
               b.y = 211;
             }
           } else {
-            b.vx *= Math.exp(-dt * 1.65);
             catchBun(b);
           }
         }
         if (b.y + b.r > floor) {
-          tear();
+          tear(b);
           return;
         }
         b.trail.unshift([b.x, b.y]);
         b.trail.length = Math.min(b.trail.length, 18);
       }
+      collideBuns();
     }
     function point(e) {
       const r = canvas.getBoundingClientRect();
@@ -651,6 +729,61 @@
       fn();
       c.restore();
     }
+    function glow(x, y, r, color) {
+      const g = c.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, color);
+      g.addColorStop(1, color.slice(0, 7) + "00");
+      box(x - r, y - r, r * 2, r * 2, 0, g);
+    }
+    function lantern(x, y, size, time) {
+      local(x, 138, () => {
+        const gust = bell + bankFlash + Math.max(...bowls.map(b => b.pop));
+        if (!reduced.matches)
+          c.rotate(Math.sin(time * 1.8 + x) * 0.025 + Math.sin(time * 13) * gust * 0.05);
+        path("M0 0 V" + (y - 138), null, "#351325", 4);
+        c.translate(0, y - 138);
+        c.scale(size, size);
+        glow(0, 0, 134, "#ff762d74");
+        box(-3, 44, 6, 23, 2, "#da3934");
+        box(-16, -48, 32, 96, 5, ink, "#b85432", 2);
+        const g = c.createRadialGradient(-4, 5, 2, 0, 0, 41);
+        g.addColorStop(0, "#ffe38a");
+        g.addColorStop(0.6, "#ff792e");
+        g.addColorStop(1, "#b91e2c");
+        oval(0, 0, 31, 41, g, "#67122b", 3);
+        for (let j = -3; j <= 3; j++) {
+          const w = 30 * Math.sqrt(1 - (j / 4) ** 2);
+          local(0, j * 10, () => path("M-" + w + " 0 Q0 6 " + w + " 0", null, "#92153077", 2));
+        }
+        oval(0, 48, 5, 5, gold);
+      });
+    }
+    function market() {
+      const t = reduced.matches ? 0 : clock;
+      glow(W / 2, floor, W * 0.76, "#ff672b70");
+      // Distant rooflines, lit windows and paper screens.
+      for (let i = 0; i < W / 66; i++) {
+        local(i * 66, floor - 84 - (i * 71) % 112, () => {
+          box(0, 0, 65, 210, 0, "#41182acc");
+          path("M-9 3 Q5 2 15 -16 H49 Q62 2 75 3 L67 8 H0 Z", "#37172a");
+          for (let j = 0; j < 4; j++)
+            box(8 + j * 13, 16, 8, 23, 1, (j + i) % 3 ? "#ff8f4840" : "#ffb44d15");
+        });
+      }
+      for (const edge of [0, W]) {
+        const dir = edge ? -1 : 1;
+        lantern(edge + dir * (W > 600 ? 67 : 32), W > 600 ? 338 : 303, W > 600 ? 1 : 0.52, t);
+        if (W > 720) lantern(edge + dir * 145, 302, 0.57, t);
+      }
+      for (let i = 0; i < 40; i++) {
+        const x = (i * 157.3) % W + Math.cos(t + i) * 14;
+        const y = floor - (i * 91 + t * (12 + i % 20)) % (floor - 144);
+        const r = 1.5 + Math.sin(t * 2 + i);
+        oval(x, y, r, r, "#ffcd7173");
+      }
+      if (bell) glow(peg.x, 268, 155, "#ffb52b99");
+      if (bankFlash) glow(bankSide > 0 ? 0 : W, floor / 2, 290, "#53f7b866");
+    }
     function field() {
       c.lineCap = c.lineJoin = "round";
       const g = c.createLinearGradient(0, 0, 0, H);
@@ -658,13 +791,12 @@
       g.addColorStop(0.68, "#542336");
       g.addColorStop(1, "#8f342d");
       box(0, 0, W, H, 0, g);
-      for (let x = (W / 2) % 32; x < W; x += 32)
-        for (let y = 153; y < floor; y += 32) oval(x, y, 1.6, 1.6, "#ffae7639");
+      market();
       for (const x of [0, W]) {
         local(x, 0, () => {
           if (x) c.scale(-1, 1);
           box(0, 0, 11, H, 0, "#8a352e");
-          box(9, 0, 3, H, 0, "#ea8850");
+          box(9, 0, 3, H, 0, bankFlash && bankSide === (x ? -1 : 1) ? mint : "#ea8850");
           for (let i = 0; i < 8; i++) box(2, 168 + i * 76, 5, 24, 3, "#ae5240");
           if (W > 600) {
             path("M13 125 H117 Q99 202 13 315 Z", "#a83338", ink, 5);
@@ -730,15 +862,22 @@
       }
     }
     function bowlArt(b) {
-      local(b.x, b.y - Math.sin(b.pop * Math.PI) * 19, () => {
+      local(b.x, b.y - (reduced.matches ? 0 : Math.sin(b.pop * Math.PI) * 19), () => {
         c.scale((W * 0.112 + 14) / 84, 1);
+        glow(0, -8, 106, b.pop ? "#ffdb67aa" : "#ff632944");
+        oval(0, 52, 48, 7, "#240e2244");
         for (let i = -1; i <= 1; i++)
-          local(i * 34, -21 + 4 * Math.sin(clock * 3 + i), () => {
+          local(i * 34, -21 + (reduced.matches ? 0 : 4 * Math.sin(clock * 3 + i)), () => {
             path("M0 0 C-15 -13 10 -19 0 -33", null, "#ffdbac70", 4);
           });
         box(-28, 36, 56, 14, 5, "#b83333", ink, 5);
         path("M-82 -4 Q-68 47 0 45 Q68 47 82 -4Z", "#b82e34", ink, 6);
-        path("M-77 -2 Q-56 41 4 36 Q58 31 77 -2Z", red);
+        const glaze = c.createLinearGradient(-77, 0, 77, 0);
+        glaze.addColorStop(0, "#bd1929");
+        glaze.addColorStop(0.35, "#ff7843");
+        glaze.addColorStop(0.7, "#ed342b");
+        glaze.addColorStop(1, "#941931");
+        path("M-77 -2 Q-56 41 4 36 Q58 31 77 -2Z", glaze);
         for (let j = -2; j <= 2; j++)
           local(j * 24, 19 - j * j * 2, () => {
             path("M-7 4 Q0 -9 7 4 M-3 4 Q0 -2 3 4", null, cream, 2);
@@ -752,7 +891,7 @@
     }
     function bellArt() {
       local(peg.x, 268, () => {
-        c.rotate(Math.sin(bell * 35) * bell * 0.42);
+        if (!reduced.matches) c.rotate(Math.sin(bell * 35) * bell * 0.42);
         oval(0, -41, 9, 10, null, gold, 5);
         oval(0, 24, 11, 12, gold, ink, 4);
         path(
@@ -769,12 +908,17 @@
       label("×" + heat + " HOT", peg.x, 321, 18, heat > 1 ? mint : gold, 6);
     }
     function dumpling(b) {
-      for (let i = 0; i < b.trail.length; i += 3) {
+      for (let i = 0; !reduced.matches && i < b.trail.length; i += 3) {
         const [x, y] = b.trail[i];
         oval(x, y, b.r * (1 - i / 20), b.r * (1 - i / 20), "#ffc0541a");
       }
-      local(b.x, b.y + (waiting ? Math.sin(clock * 3) * 5 : 0), () => {
-        const scale = b.r / 30;
+      const proximity = clamp(1 - (floor - b.y - b.r) / 230, 0, 1);
+      oval(b.x, floor - 14, b.r * (0.55 + proximity), 6, "#2b0c2244");
+      if (b.span >= 0) glow(b.x, b.y, 95, charge(b) === 1 ? "#83ffc86b" : "#ffc04666");
+      local(b.x, b.y + (waiting && !reduced.matches ? Math.sin(clock * 3) * 5 : 0), () => {
+        const enter = reduced.matches ? 1 : clamp(1 - (b.readyAt - clock) / 0.42, 0, 1);
+        const scale = b.r / 30 * (1 - 0.85 * (1 - enter) ** 3);
+        c.globalAlpha = enter;
         c.scale(scale * (1 + 0.22 * b.squish), scale * (1 - 0.3 * b.squish));
         c.rotate(clamp(b.vx / 1200, -0.3, 0.3));
         const heavy = b.mass > 1;
@@ -784,7 +928,12 @@
           ink,
           4,
         );
-        oval(-2, 0, 26, 22, heavy ? "#ffd492" : "#fff5d6");
+        const dough = c.createRadialGradient(-10, -12, 3, -4, -4, 31);
+        dough.addColorStop(0, "#fffef1");
+        dough.addColorStop(0.67, heavy ? "#ffd492" : "#fff1cf");
+        dough.addColorStop(1, heavy ? "#e57837" : "#ffbf73");
+        oval(-2, 0, 26, 22, dough);
+        path("M-23 -6 Q-20 -13 -16 -14", null, "#ffffffbd", 3);
         path(
           "M-12 -23 L-8 -16 M-2 -26 L0 -17 M8 -24 L6 -17",
           null,
@@ -793,25 +942,51 @@
         );
         for (const i of [-1, 1]) {
           oval(i * 18, 8, 6, 3, "#ff907c");
-          if (b.squish > 0.25) path("M" + (i * 11 - 4) + " 2 h8", null, ink, 3);
-          else oval(i * 11, 1, 3.1, 5, ink);
+          if (b.squish > 0.25 || (waiting && clock % 3 < 0.12))
+            path("M" + (i * 11 - 4) + " 2 h8", null, ink, 3);
+          else if (b.vy < -400) local(i * 11, 0, () => path("M-4 2 Q0 -5 4 2", null, ink, 3));
+          else {
+            oval(i * 11, 1, 3.4, 5.4, ink);
+            oval(i * 11 - 1, -1, 1.2, 1.4, cream);
+          }
           if (heavy) path("M" + i * 15 + " -9 l" + -i * 7 + " 3", null, ink, 3);
         }
-        if (b.span >= 0 || b.vy < 0) oval(0, 8, 4, 5, ink);
+        if (b.vy < -400) {
+          path("M-8 6 H8 Q6 22 -5 15Z", ink, ink, 2);
+          oval(0, 13, 4, 2, red);
+        } else if (b.span >= 0 || proximity > 0.5) oval(0, 8, 4, 5, ink);
         else path("M-4 6 Q0 12 4 6", null, ink, 2.6);
       });
     }
+    function trajectory(b) {
+      const p = { ...b, ...fire(b) };
+      let bank = false, cooldown = bell;
+      for (let i = 1; i < 180; i++) {
+        bank = !!flight(p) || bank;
+        cooldown = Math.max(0, cooldown - tick);
+        const chili = hitsBell(p, cooldown);
+        if (chili || p.y <= 210 || p.vy >= 0) {
+          // With multiple buns, contact can change the outcome after release.
+          if (buns.length > 1) {
+            oval(p.x, p.y, 8, 8, null, cream, 2);
+            break;
+          }
+          const color = chili ? gold : p.vy < 0 && p.y <= 210 && target(p) ? mint : red;
+          oval(p.x, p.y, 11, 11, ink, color, 3);
+          if (chili || color === mint)
+            local(p.x, p.y, () => path("M-5 0 L-1 4 L6 -4", null, color, 3));
+          else local(p.x, p.y, () => path("M-4 -4 L4 4 M4 -4 L-4 4", null, red, 3));
+          break;
+        }
+        if (!(i % 5)) oval(p.x, p.y, 3.5, 3.5, bank ? mint : cream, ink, 1.5);
+      }
+      const power = charge(b);
+      box(b.x - 30, b.y + b.r + 17, 60, 9, 5, ink);
+      box(b.x - 28, b.y + b.r + 19, 56 * power, 5, 3, power === 1 ? mint : gold);
+    }
     function noodle() {
       if (!rope) return;
-      for (const b of buns)
-        if (b.span >= 0) {
-          const { vx, vy } = fire(b);
-          for (let t = 0.065; t < 0.8; t += 0.062) {
-            const y = b.y + vy * t + 280 * t * t;
-            if (y < 210) break;
-            oval(b.x + vx * t, y, 3, 3, "#fff4bda6");
-          }
-        }
+      for (const b of buns) if (b.span >= 0) trajectory(b);
       for (const v of [rope.a, rope.z])
         local(v.x, v.y, () => {
           c.rotate(v.x < W / 2 ? -0.12 : 0.12);
@@ -847,12 +1022,17 @@
     }
     function broth() {
       box(0, floor, W, H - floor, 0, "#ae3c31");
-      for (let i = 0; i < W + 40; i += 40) {
+      const time = reduced.matches ? 0 : clock;
+      for (let i = 0; i < W + 24; i += 24) {
+        const age = ripple ? clock - ripple.time : 2;
+        const distance = ripple ? Math.abs(i - ripple.x) : 0;
+        const wave = reduced.matches ? 0 :
+          28 * Math.exp(-age * 3 - ((distance - age * 370) ** 2) / 2300);
         oval(
           i,
           floor,
-          26,
-          8 + 4 * Math.sin(i + clock * 4),
+          19,
+          8 + 4 * Math.sin(i + time * 4) + wave,
           "#ae3c31",
           "#ff9852",
           4,
@@ -861,8 +1041,9 @@
       box(0, floor + 3, W, H - floor, 0, "#ae3c31");
       for (let i = 0; i < 14; i++) {
         const x = (i * 73) % W,
-          y = floor + 14 + 4 * Math.sin(i + clock * 3);
+          y = floor + 14 + 4 * Math.sin(i + time * 3);
         oval(x, y, 10, 3, "#f4693f");
+        oval(x + 16, y - 5, 5, 3, null, "#99cd65", 2);
       }
       box(0, H - 62, W, 62, 0, ink);
       label(String(score).padStart(5, "0"), 78, H - 30, 27, gold);
@@ -878,7 +1059,7 @@
         oval(55, y, 9, 9, gold);
         local(W - 55, y, () => path("M-14 -12 L0 0 L-14 12", null, gold, 6));
         oval(
-          mix(55, W - 55, (clock * 0.55) % 1),
+          mix(55, W - 55, reduced.matches ? 0.8 : (clock * 0.55) % 1),
           y,
           15,
           15,
@@ -899,31 +1080,41 @@
         );
       } else if (!end) {
         const loaded = buns.some((b) => b.span >= 0);
-        const note = loaded
+        const stress = rope ? Math.max(...rope.springs.map(s => s.stress)) : 0;
+        const note = stress > 0.75 ? "Strand tearing! Release now" : loaded
           ? rope.hook
             ? "Flick down to slip the peg"
-            : "Tilt toward the chili for an extra bun"
+            : buns.every(b => b.span >= 0 && charge(b) === 1)
+              ? "Full power  •  Bank off a wall for +50%"
+              : "Hold for power  •  Release to serve"
           : buns.length > 1
             ? "Draw through the peg to split"
             : !rope
               ? "Catch it before the broth!"
               : "";
-        label(note, peg.x, floor - 38, 19, cream, 6);
+        if (note && buns.every(b => b.y + b.r < floor - 78)) {
+          c.font = '1000 19px "Arial Black",Arial,sans-serif';
+          const width = c.measureText(note).width + 30;
+          box(peg.x - width / 2, floor - 56, width, 36, 18, ink);
+          label(note, peg.x, floor - 37, 19, stress > 0.75 ? red : cream);
+        }
       }
     }
     function draw() {
       c.save();
-      c.translate(Math.sin(clock * 151) * shake, Math.cos(clock * 122) * shake);
+      if (!reduced.matches)
+        c.translate(Math.sin(clock * 151) * shake, Math.cos(clock * 122) * shake);
       field();
       bowls.forEach(bowlArt);
       bellArt();
+      glow(peg.x, peg.y, rope?.hook ? 95 : 57, "#ffbe3766");
       oval(peg.x, peg.y + 6, 22, 22, ink);
       oval(peg.x, peg.y, 22, 22, "#ab5128", ink, 4);
       oval(peg.x, peg.y - 3, 19, 19, gold, "#ffeaa7");
       label("★", peg.x, peg.y - 2, 23, "#a84a2a");
       if (waiting) label("WRAP TO SPLIT", peg.x, peg.y + 36, 14, "#fcb983");
-      guide();
       noodle();
+      guide();
       buns.forEach(dumpling);
       broth();
       for (const f of fx) {
@@ -937,7 +1128,10 @@
       }
       c.globalAlpha = 1;
       if (end) {
+        const enter = reduced.matches ? 1 : clamp((clock - endedAt) * 4, 0, 1);
+        c.globalAlpha = enter;
         box(0, 140, W, H - 202, 0, "#211222aa");
+        c.translate(0, 45 * (1 - enter) ** 3);
         box(peg.x - 190, H / 2 - 111, 380, 222, 24, "#452033", gold, 4);
         label(end, peg.x, H / 2 - 58, 39, gold);
         label(
@@ -951,22 +1145,20 @@
       }
       c.restore();
     }
-    let lastTime = performance.now();
+    let lastTime = performance.now(), accumulator = 0;
     function frame(now) {
-      if (window.frameElement?.inert) {
+      if (window.frameElement?.inert || document.hidden) {
         lastTime = now;
         requestAnimationFrame(frame);
         return;
       }
-      let dt = clamp((now - lastTime) / 1000, 0, 1 / 30);
+      accumulator += clamp((now - lastTime) / 1000, 0, 1 / 20);
       lastTime = now;
-      if (freeze > 0) freeze -= dt;
-      else
-        while (dt > 0) {
-          const h = Math.min(dt, 1 / 120);
-          step(h);
-          dt -= h;
-        }
+      while (accumulator >= tick) {
+        if (freeze > 0) freeze -= tick;
+        else step(tick);
+        accumulator -= tick;
+      }
       draw();
       requestAnimationFrame(frame);
     }

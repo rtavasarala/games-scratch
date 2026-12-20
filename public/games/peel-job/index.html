@@ -159,6 +159,23 @@
     dialog::backdrop {
       background: #03131bd9;
     }
+    #bank:disabled {
+      cursor: default;
+      color: #b2ced0;
+      background: #214550;
+      box-shadow: 0 5px #07161d;
+    }
+    #bank:enabled {
+      background: #ffdb59;
+      box-shadow: 0 5px #be7422, 0 0 22px #ffb12638;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      dialog[open] { animation: stamp .2s ease-out; }
+      #bank { transition: background .18s, box-shadow .18s; }
+      @keyframes stamp {
+        from { opacity: 0; transform: translateY(16px) scale(.93); }
+      }
+    }
     dialog button {
       width: 100%;
       margin-top: 10px;
@@ -251,7 +268,7 @@
     <footer>
       <div>
         <small id="status">VAULT 01 &nbsp;/&nbsp; GETAWAY</small>
-        <div id="hint" aria-live="polite">Drag <b>MAGNET</b> from the safe to the van.</div>
+        <div id="hint" aria-live="polite">Drag <b>MAGNET</b> to the van or tap both.</div>
       </div>
       <button class="action" id="bank">Close hatch &nbsp; →</button>
     </footer>
@@ -269,8 +286,9 @@
     <p>
       Drag or tap a sticker, then its new home. Even the drone, coins and floor work. Two per object.
       Peeling slows time until move three starts a two-second lockdown. Bank before it shuts!
+      Drop BOUNCE on the left, middle or right of the floor to aim the launch.
     </p>
-    <p>Keys: 1–3, arrows, Enter to place, Esc to cancel, Space to bank, R to retry.</p>
+    <p>Keys: 1–3, arrows, A/D to aim on the floor, Enter to place, Esc to cancel, Space to bank, R to retry.</p>
     <button class="action">Got it</button>
   </dialog>
   <dialog id="result">
@@ -282,6 +300,7 @@
   <script>
     "use strict";
     const $ = (id) => document.getElementById(id);
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const canvas = document.querySelector("canvas"),
       c = canvas.getContext("2d");
     const ink = "#081c27",
@@ -349,6 +368,7 @@
           moves,
           remaining,
           clock,
+          aim,
           ended,
           hosts: rules.map((r) => old.indexOf(r.host || r.from)),
           glue,
@@ -362,6 +382,7 @@
           moves = state.moves;
           remaining = state.remaining;
           clock = state.clock;
+          aim = state.aim;
           rules.forEach((r, i) => (r.host = objects[state.hosts[i]]));
           for (const a of metal) {
             const prev = old[objects.indexOf(a)];
@@ -369,6 +390,8 @@
             a.y = (prev.y * F) / oldF;
             a.vx = prev.vx;
             a.vy = prev.vy;
+            a.spin = prev.spin;
+            a.angle = prev.angle;
           }
           if (state.glue) {
             const [a, b, x, y] = state.glue;
@@ -386,7 +409,7 @@
       $("result").close();
       $("guide").close();
       down = held = target = pointer = glue = null;
-      moves = clock = freeze = shake = load = elapsed = 0;
+      carry = aim = moves = clock = freeze = shake = load = elapsed = 0;
       remaining = 2;
       ended = false;
       dust = [];
@@ -399,6 +422,9 @@
         vy: 0,
         cool: 0,
         flight: 0,
+        springTime: 0,
+        spin: 0,
+        angle: 0,
       });
       safe = box("Safe", W * 0.175, compact ? 285 : 163, compact ? 157 : 184, 164);
       van = box("Van", W * 0.49, F - 57, compact ? 186 : 232, 114);
@@ -430,6 +456,7 @@
         remaining.toFixed(1),
         held?.name,
         target?.name,
+        held && target === floor && aimName(),
         bar.inside,
         coins.filter((o) => o.inside).length,
       ].join(":");
@@ -437,6 +464,7 @@
       previousHud = state;
       const amount = coins.filter((o) => o.inside).length;
       $("count").textContent = amount + " / 5";
+      $("bank").disabled = !amount && !bar.inside;
       $("bar").style.color = bar.inside ? gold : "";
       $("status").textContent =
         moves >= 3
@@ -446,20 +474,20 @@
             : "ALARM  /  " + moves + " OF 3";
       $("hint").textContent = held
         ? target
-          ? "Place on " + target.name
+          ? held === rules[1] && target === floor ? "Aim: " + aimName() : "Place on " + target.name
           : "Choose an object or surface."
         : moves >= 3
           ? "Close the hatch before the shutter drops!"
           : bar.inside
             ? "Crown aboard! Close the hatch."
             : !moves
-              ? "Drag MAGNET from the safe to the van."
+              ? "Drag MAGNET to the van or tap both."
               : amount
-                ? "Bank now or try BOUNCE on the floor."
+                ? has(floor, 1) ? "Time the hatch to catch the bar!" : "Bank now or aim BOUNCE on the floor."
                 : "Get a coin into the van, then close the hatch.";
     }
     function finish(bank) {
-      if (ended) return;
+      if (ended || (bank && !bar.inside && !coins.some((o) => o.inside))) return;
       ended = true;
       pointer = held = target = null;
       const n = bank ? coins.filter((o) => o.inside).length : 0,
@@ -486,6 +514,7 @@
       );
     }
     function burst(x, y, color, n = 10) {
+      if (reduced.matches) return;
       for (let i = 0; i < n; i++)
         dust.push({ x, y, vx: Math.random() * 360 - 180, vy: -Math.random() * 260, color, t: 0.48 });
     }
@@ -506,15 +535,23 @@
         hud();
       }
     }
+    function directionAt(p) {
+      return !p || Math.abs(p.x - W / 2) < W / 6 ? 0 : Math.sign(p.x - W / 2) * 0.38;
+    }
+    function aimName() {
+      return directionAt(pointer) < 0 ? "up-left" : directionAt(pointer) > 0 ? "up-right" : "straight up";
+    }
     function place(o) {
       if (!o || o === held.from || tags(o).length >= 2) {
         cancel();
         return;
       }
+      if (held === rules[1] && o === floor) aim = directionAt(pointer);
       held.host = o;
+      held.stamp = elapsed;
       moves++;
       freeze = 0.035;
-      shake = 4;
+      shake = reduced.matches ? 0 : 4;
       burst(o.x, o.y, held.color, 15);
       tone(210, 54, 0.17, 0.24, "triangle");
       tone(990, 560, 0.06);
@@ -527,54 +564,92 @@
       if (o === floor) return [W / 2, F + 160];
       return [o.x, o.y];
     }
+    const tick = 1 / 180, gravity = 1050;
+    let carry = 0, aim = 0;
+    function join() {
+      const [a, b, x, y] = glue;
+      const share = b.r ? b.m / (a.m + b.m) : 1;
+      for (const key of ["x", "y", "vx", "vy"]) {
+        const error = a[key] - (b[key] ?? 0) - (key === "x" ? x : key === "y" ? y : 0);
+        a[key] -= error * share;
+        if (b.r) b[key] += error * (1 - share);
+      }
+      a.spin = 0;
+      if (b.r) b.spin = 0;
+    }
     function contact(a, b, nx, ny, depth) {
-      if (depth < 0) return;
-      const pair = glue && glue.includes(a) && glue.includes(b);
-      const sticking = (!glue && (has(a, 2) || has(b, 2))) || pair;
-      const spring = !sticking && (has(a, 1) || has(b, 1));
-      const fraction = b.r ? b.m / (a.m + b.m) : 1;
-      a.x += nx * depth * fraction;
-      a.y += ny * depth * fraction;
+      if (depth < 0 || (glue && glue[0] === a && glue[1] === b)) return;
+      const ia = 1 / a.m, ib = b.r ? 1 / b.m : 0, mass = 1 / (ia + ib);
+      const correction = mass * depth;
+      a.x += nx * correction * ia;
+      a.y += ny * correction * ia;
       if (b.r) {
-        b.x -= nx * depth * (1 - fraction);
-        b.y -= ny * depth * (1 - fraction);
+        b.x -= nx * correction * ib;
+        b.y -= ny * correction * ib;
       }
-      if (sticking && !pair) {
+      const x = a.x - nx * a.r, y = a.y - ny * a.r;
+      if (!glue && (has(a, 2) || has(b, 2))) {
         glue = [a, b, a.x - b.x, a.y - b.y];
+        join();
         tone(450, 120, 0.18);
-        burst(a.x, a.y, "#c4aeff");
+        burst(x, y, "#c4aeff");
+        return;
       }
-      const speed = (a.vx - (b.vx || 0)) * nx + (a.vy - (b.vy || 0)) * ny;
+      const dx = a.vx - (b.vx ?? 0), dy = a.vy - (b.vy ?? 0);
+      const speed = dx * nx + dy * ny;
       if (speed > 0) return;
-      const kick = spring
-        ? Math.max(0, (ny < -0.5 ? Math.min(1080, Math.sqrt(2100 * (F - 45))) : 540) - speed)
-        : -1.24 * speed;
-      a.vx += nx * kick * fraction;
-      a.vy += ny * kick * fraction;
-      if (b.r) {
-        b.vx -= nx * kick * (1 - fraction);
-        b.vy -= ny * kick * (1 - fraction);
-      }
-      if (spring && ny < -0.5) a.flight = 0.5;
-      if (spring && a.cool <= 0) {
-        a.cool = 0.12;
+      const spring = (has(a, 1) || has(b, 1)) && a.springTime <= 0 && !(b.springTime > 0);
+      const restitution = speed > -60 ? 0 : b.r ? 0.52 : b === floor ? 0.21 : 0.34;
+      const normal = -mass * speed * (1 + restitution);
+      // Disc inertia = mr²/2. Limit the impulse at the contact patch by Coulomb friction.
+      const slip = -ny * dx + nx * dy - a.spin * a.r - (b.r ? b.spin * b.r : 0);
+      const limit = normal * (b === floor ? 0.47 : 0.26);
+      const friction = clamp(-slip * mass / 3, -limit, limit);
+      let jn = normal, jt = friction;
+      if (spring) {
+        // A charged pad supplies finite energy; heavier payloads rise less.
+        const launch = ny < -0.5 ? Math.sqrt(2 * gravity * (F - 46) * bar.m) : 560;
+        const tilt = b === floor ? aim : 0;
+        jn = mass * (Math.hypot(speed * restitution, launch / Math.sqrt(mass)) * Math.cos(tilt) - speed);
+        jt += launch * Math.sqrt(mass) * Math.sin(tilt);
+        a.springTime = 0.18;
+        if (b.r) b.springTime = 0.18;
+        if (ny < -0.5) a.flight = 0.56;
         tone(170, 700, 0.2, 0.07, "triangle");
-        burst(a.x, a.y, pink, 6);
-      } else if (!spring && speed < -230 && a.cool <= 0) {
-        tone(850, 340, 0.08, 0.04);
+        burst(x, y, pink, 10);
+      } else if (speed < -210 && a.cool <= 0) {
         a.cool = 0.1;
+        tone(940 / a.m, 330, 0.075, Math.min(0.065, normal / 9500));
+        burst(x, y, paper, Math.min(8, Math.ceil(normal / 100)));
       }
-      if (ny < -0.9 && !spring) a.vx *= 0.985;
+      const jx = jn * nx - jt * ny, jy = jn * ny + jt * nx;
+      a.vx += jx * ia;
+      a.vy += jy * ia;
+      a.spin -= 2 * friction * ia / a.r;
+      if (b.r) {
+        b.vx -= jx * ib;
+        b.vy -= jy * ib;
+        b.spin -= 2 * friction * ib / b.r;
+      }
+      if (b === floor && !spring) {
+        const drag = Math.min(Math.abs(a.vx), normal * ia * 0.045);
+        a.vx -= Math.sign(a.vx) * drag;
+      }
     }
     function collide(a, b) {
-      let x = a.x - b.x,
-        y = a.y - b.y;
+      let x = a.x - b.x, y = a.y - b.y;
       if (!b.r) {
         x -= clamp(x, -b.w / 2, b.w / 2);
         y -= clamp(y, -b.h / 2, b.h / 2);
+        if (!x && !y) {
+          const dx = b.w / 2 - Math.abs(a.x - b.x), dy = b.h / 2 - Math.abs(a.y - b.y);
+          return dx < dy
+            ? contact(a, b, a.x < b.x ? -1 : 1, 0, a.r + dx)
+            : contact(a, b, 0, a.y < b.y ? -1 : 1, a.r + dy);
+        }
       }
       const d = Math.hypot(x, y);
-      if (d > 0) contact(a, b, x / d, y / d, a.r + (b.r || 0) - d);
+      contact(a, b, d ? x / d : 1, d ? y / d : 0, a.r + (b.r || 0) - d);
     }
     function physics(dt) {
       clock += dt;
@@ -582,34 +657,49 @@
       for (const a of metal) {
         a.cool -= dt;
         a.flight -= dt;
-        let ax = 0,
-          ay = 1050;
+        a.springTime -= dt;
+        a.fx = 0;
+        a.fy = a.m * gravity;
         if (a === drone) {
-          ax = (W * (0.55 + 0.26 * Math.sin(clock * 1.55)) - a.x) * 9 - a.vx * 3;
-          ay = ((compact ? 185 : 96) + 14 * Math.sin(clock * 4) - a.y) * 12 - a.vy * 3;
+          a.fx = a.m * ((W * (0.55 + 0.26 * Math.sin(clock * 1.55)) - a.x) * 9 - a.vx * 3);
+          a.fy = a.m * (((compact ? 185 : 96) + 14 * Math.sin(clock * 4) - a.y) * 12 - a.vy * 3);
         }
-        if (magnet && a !== magnet) {
-          const [x, y] = anchor(magnet),
-            dx = x - a.x,
-            dy = y - a.y,
-            d = Math.hypot(dx, dy);
-          if (d < W * 0.58 || magnet !== safe) {
-            const power = Math.min(45, 4200 / Math.max(d, 1)) / a.m;
-            ax += dx * power - a.vx * 6;
-            ay += dy * power - a.vy * (a === drone ? 1 : 6);
-            if (a.flight > 0 && a.vy < 0) ay = 1050;
+      }
+      if (magnet) {
+        const [x, y] = anchor(magnet);
+        for (const a of metal) {
+          if (a === magnet) continue;
+          const dx = x - a.x, dy = y - a.y, d = Math.hypot(dx, dy);
+          if (magnet === safe && d >= W * 0.58) continue;
+          const power = Math.min(45, 4200 / Math.max(d, 1));
+          const fx = dx * power - (a.vx - (magnet.vx ?? 0)) * 6;
+          const fy = a.flight > 0 && a.vy < 0 ? 0 :
+            dy * power - (a.vy - (magnet.vy ?? 0)) * (a === drone ? 1 : 6);
+          a.fx += fx;
+          a.fy += fy;
+          if (magnet.r) {
+            magnet.fx -= fx;
+            magnet.fy -= fy;
           }
         }
-        a.vx = clamp(a.vx + ax * dt, -830, 830);
-        a.vy = clamp(a.vy + ay * dt, -1100, 1100);
+      }
+      for (const a of metal) {
+        a.vx += a.fx * dt / a.m;
+        a.vy += a.fy * dt / a.m;
         a.x += a.vx * dt;
         a.y += a.vy * dt;
+        a.angle += a.spin * dt;
+      }
+      for (let pass = 0; pass < 4; pass++) {
+        for (const [i, a] of metal.entries()) {
+          for (const b of [floor, divider, safe, ...walls]) collide(a, b);
+          for (let j = i + 1; j < metal.length; j++) collide(a, metal[j]);
+          if (a === drone || (!glue && (has(van, 2) || has(a, 2))) || (has(van, 1) && a.y <= F - 114))
+            collide(a, van);
+        }
+        if (glue) join();
       }
       for (const [i, a] of metal.entries()) {
-        for (const b of [floor, divider, safe, ...walls]) collide(a, b);
-        for (let j = i + 1; j < metal.length; j++) collide(a, metal[j]);
-        if (a === drone || (!glue && (has(van, 2) || has(a, 2))) || (has(van, 1) && a.y <= F - 114))
-          collide(a, van);
         if (a === drone) continue;
         const inside =
           !!(glue && glue.includes(van) && glue.includes(a)) ||
@@ -620,13 +710,6 @@
           burst(a.x, a.y, gold);
         }
         a.inside = inside;
-      }
-      if (glue) {
-        const [a, b, x, y] = glue;
-        a.x = b.x + x;
-        a.y = b.y + y;
-        a.vx = b.vx || 0;
-        a.vy = b.vy || 0;
       }
     }
     function rect(x, y, w, h, color, r = 0, edge = null, line = 3) {
@@ -685,8 +768,67 @@
         true,
       );
     }
+    function steel(y, h, top, mid, bottom) {
+      const g = c.createLinearGradient(0, y, 0, y + h);
+      g.addColorStop(0, top);
+      g.addColorStop(0.42, mid);
+      g.addColorStop(1, bottom);
+      return g;
+    }
+    function machinery() {
+      const t = reduced.matches ? 0 : clock;
+      rect(0, 0, W, F, steel(0, F, "#102e39", "#23606a", "#0b2735"));
+      for (let x = 23; x < W - 24; x += W / 6) {
+        rect(x, 0, W / 6 - 6, F, "#08243428", 8, "#051e2a55", 2);
+        for (let y = 42; y < F; y += 85) circle(x + 9, y, 2, "#72bab355");
+      }
+      for (const y of [F - 85, F - 57]) {
+        rect(18, y, W - 36, 18, steel(y, 18, "#436574", "#213f4c", "#0e2431"), 2, "#0b2836");
+        for (let x = 60; x < W; x += 110) rect(x, y - 2, 10, 22, "#31515c", 3, "#102c39");
+      }
+      const x = W * 0.84, y = F * 0.33;
+      c.save();
+      c.translate(x, y);
+      circle(0, 0, 51, "#0f303d", "#34626a", 6);
+      c.rotate(t * 1.6);
+      for (let i = 0; i < 6; i++) {
+        c.rotate(Math.PI / 3);
+        path([0, 0, -20, -32, 0, -43, 7, -39], "#29505b", 0, true);
+      }
+      circle(0, 0, 9, "#193e49", "#102d37");
+      c.restore();
+      for (let i = -36; i <= 36; i += 12) {
+        const half = Math.sqrt(48 ** 2 - i ** 2);
+        path([x - half, y + i, x + half, y + i], "#102b36", 3);
+      }
+      if (moves) {
+        const beam = W * (0.5 + 0.55 * Math.sin(t * (moves + 1)));
+        path([W / 2, 20, beam - 110, F, beam + 110, F], moves >= 3 ? "#ff593747" : "#ff84501a", 0, true);
+      }
+      for (let i = 0; i < 60; i++) {
+        const px = (i * 153.7 + t * 8) % W, py = F - (i * 71.8 + t * 16) % F;
+        circle(px, py, 0.8 + i % 3 * 0.45, "#acffeb52");
+      }
+    }
+    function pads() {
+      const preview = held === rules[1] && target === floor;
+      if (!preview && !has(floor, 1)) return;
+      const angle = preview ? directionAt(pointer) : aim;
+      for (let i = -1; i <= 1; i++) {
+        const x = W * (0.5 + i / 3);
+        const active = !preview || Math.sign(angle) === i;
+        const color = active ? pink : "#ad798c";
+        rect(x - W / 6 + 4, F, W / 3 - 8, 10, color, 4);
+        c.save();
+        c.translate(x, F + 40);
+        c.rotate(preview ? i * 0.38 : angle);
+        path([-10, -4, 0, -16, 10, -4], color, 5);
+        path([0, -14, 0, 14], color, 5);
+        c.restore();
+      }
+    }
     function room() {
-      for (let x = 32; x < W; x += 32) for (let y = 30; y < F; y += 32) circle(x, y, 1.25, "#80bcb652");
+      machinery();
       for (const x of [W * 0.19, W * 0.81]) {
         const light = c.createLinearGradient(0, 23, 0, F);
         light.addColorStop(0, "#9effdb20");
@@ -694,6 +836,7 @@
         path([x - 52, 24, x + 52, 24, x + 170, F, x - 170, F], light, 0, true);
         rect(x - 60, 12, 120, 18, ink, 8);
         rect(x - 49, 21, 98, 6, "#a5ffe4", 3);
+        glow(x, 25, 85, "#90ffdd59");
       }
       for (const x of [0, W - 20]) {
         rect(x, 0, 20, F, ink);
@@ -705,6 +848,7 @@
       rect(0, F, W, 7, "#82d0bf");
       rect(0, F + 7, W, 5, "#35787b");
       for (let x = 24; x < W - 15; x += 52) path([x, F + 28, x - 9, F + 40], "#284c55", 9);
+      pads();
       const x = divider.x;
       rect(x - 18, F - 170, 36, 170, "#31505a", 5, ink, 4);
       for (let y = F - 150; y < F - 15; y += 32)
@@ -728,7 +872,7 @@
       c.save();
       c.translate(x, y);
       rect(-w / 2, -h / 2 + 10, w, h, ink, 22);
-      rect(-w / 2, -h / 2, w, h, "#709695", 20, ink, 5);
+      rect(-w / 2, -h / 2, w, h, steel(-h / 2, h, "#b9d8cd", "#709695", "#315363"), 20, ink, 5);
       rect(-w / 2 + 4, -h / 2 + 4, w - 8, 12, "#97bbb0", 8);
       rect(-w / 2 + 14, -h / 2 + 14, w - 28, h - 28, "#1a3946", 13, ink, 4);
       for (const dy of [-38, 38]) rect(-w / 2 - 3, dy - 14, 18, 30, "#8aa8a6", 4, ink);
@@ -740,6 +884,7 @@
       }
       circle(0, 0, 30, "#79999b", ink, 4);
       circle(0, 0, 21, "#28505c");
+      if (!has(safe, 0) && !reduced.matches) c.rotate(Math.PI * 0.45);
       rect(-40, -6, 80, 12, "#bccab5", 5, ink);
       circle(0, 0, 9, paper, ink);
       c.restore();
@@ -752,7 +897,7 @@
       rect(-w * 0.58, -8, w * 1.16, 10, "#061d24", 5);
       c.save();
       c.translate(0, load);
-      rect(-w / 2, -111, w * 0.69, 88, "#ffae30", 14, ink, 5);
+      rect(-w / 2, -111, w * 0.69, 88, steel(-111, 88, "#ffe190", "#ffae30", "#da5c27"), 14, ink, 5);
       rect(-w / 2 + 8, -102, w * 0.69 - 18, 66, "#633d34", 8, ink, 4);
       rect(-w / 2 + 12, -98, w * 0.69 - 26, 55, "#291f2a", 5);
       for (let i = 0; i < 3; i++)
@@ -777,6 +922,10 @@
       path([w * 0.21, -96, w * 0.28, -96, w * 0.2, -75], "#7abba9", 0, true);
       rect(w * 0.18, -59, 15, 6, ink, 3);
       rect(w * 0.43, -55, 18, 12, paper, 4, ink);
+      if (coins.some((a) => a.inside) || bar.inside) {
+        glow(w * 0.47, -49, 58, "#ffdb5980");
+        path([w / 2, -54, w * 0.9, -80, w * 0.9, -18, w / 2, -44], "#fff3b328", 0, true);
+      }
       rect(-w / 2, -36, w, 15, "#e87326", 4, ink);
       rect(-w / 2 - 5, -32, w + 10, 11, "#afc5b6", 5, ink);
       c.restore();
@@ -799,7 +948,10 @@
       }
       rect(-35, -18, 70, 40, "#a9bcbb", 18, ink, 4);
       rect(-29, -12, 58, 25, ink, 12);
-      for (const d of [-1, 1]) rect(d * 10 - 3, -6, 7, 13, pink, 4);
+      const watch = pointer || rules[0].host || van;
+      const blink = !reduced.matches && clock % 3.4 < 0.11 ? 2 : 13;
+      for (const d of [-1, 1])
+        rect(d * 10 - 3 + clamp((watch.x - x) / 42, -5, 5), 1 - blink / 2, 7, blink, moves ? pink : mint, 4);
       rect(-13, 17, 26, 8, "#647e87", 4, ink);
       c.restore();
     }
@@ -814,9 +966,17 @@
         star(x + 18, y - 12, 8 + 4 * Math.sin(clock * 5));
       } else {
         circle(x, y, 15, "#dc7822", ink, 2);
-        circle(x, y - 2, 13, gold);
+        circle(x, y - 2, 13, steel(y - 15, 26, "#fffbd2", gold, "#f89118"));
         circle(x, y - 2, 9, "#ef9c20", "#ffbd31", 2);
-        rect(x - 2, y - 8, 4, 12, "#ffe987", 2);
+        c.save();
+        c.translate(x, y - 2);
+        c.rotate(a.angle);
+        rect(-2, -6, 4, 12, "#ffe987", 2);
+        for (let i = 0; i < 12; i++) {
+          c.rotate(Math.PI / 6);
+          rect(-0.8, -13, 1.6, 2.5, "#ad541a91");
+        }
+        c.restore();
         if (Math.sin(clock * 4 + x) > 0.8) star(x + 10, y - 10, 7);
       }
       if (moves) rect(x - 8, y - 11, 5, 3, "#ff6c55", 1);
@@ -847,10 +1007,15 @@
         h = r.h;
       c.save();
       c.translate(x, y);
+      if (r.stamp != null && !reduced.matches) {
+        const pop = 1 - 0.22 * Math.cos((elapsed - r.stamp) * 32) * Math.exp((r.stamp - elapsed) * 12);
+        c.scale(pop, pop);
+      }
       c.rotate(lift ? -0.14 : r === rules[1] ? 0.06 : -0.055);
       if (lift) c.scale(1.1, 1.1);
       rect(-w / 2, -h / 2 + 5, w, h, ink, 8);
       rect(-w / 2, -h / 2, w, h, r.color, 8, ink, 3);
+      rect(-w / 2 + 5, -h / 2 + 4, w - 10, 3, "#ffffff80", 2);
       label(r.name, -4, 1, compact ? 23 : 19, ink);
       const fold = lift ? 29 : 15 + Math.sin(elapsed * 5) * 3;
       path([w / 2 - fold, h / 2, w / 2, h / 2 - fold, w / 2 + 1, h / 2 + 1], ink, 0, true);
@@ -862,6 +1027,14 @@
       c.save();
       c.translate(shake * (Math.random() - 0.5), shake * (Math.random() - 0.5));
       room();
+      for (const a of metal) {
+        c.save();
+        c.translate(a.x, F - 2);
+        c.scale(1, 0.2);
+        c.globalAlpha = clamp(1 - (F - a.y) / 250, 0.08, 0.8);
+        circle(0, 0, a.r * 1.3, "#041822");
+        c.restore();
+      }
       vault();
       truck();
       if (rules[0].host) {
@@ -905,8 +1078,17 @@
           if (o.r || o === divider || o === van) path([o.x, o.y - o.h / 2, r.x, r.y], r.color);
           sticker(r, r.x, r.y);
         }
-      if (held && pointer) sticker(held, clamp(pointer.x, 58, W - 58), Math.max(32, pointer.y - 54), true);
-      for (const p of dust) rect(p.x, p.y, 5, 8, p.color, 1);
+      if (held && pointer) {
+        const x = clamp(pointer.x, 82, W - 82), y = clamp(pointer.y - 54, 36, H - 36);
+        path([x, y, pointer.x, pointer.y], held.color, 2);
+        circle(pointer.x, pointer.y, 10, target ? held.color : ink, paper, 2);
+        sticker(held, x, y, true);
+      }
+      for (const p of dust) {
+        c.globalAlpha = Math.min(1, p.t * 5);
+        path([p.x, p.y, p.x - p.vx * 0.035, p.y - p.vy * 0.035], p.color, p.t * 10);
+      }
+      c.globalAlpha = 1;
       if (moves >= 3) {
         const y = H * (1 - remaining / 2);
         for (let i = y - 30; i > -30; i -= 30) rect(0, i, W, 29, "#122e3acc", 0, "#395862", 2);
@@ -926,6 +1108,7 @@
       return o !== held.from && tags(o).length < 2;
     }
     function pick(p) {
+      if (p.x < 0 || p.x > W || p.y < 0 || p.y > H) return null;
       if (p.y > F) return eligible(floor) ? floor : null;
       return [...metal, van, safe, divider, ...walls, floor].find(
         (o) => near(p, o, compact ? 14 : 8) && eligible(o),
@@ -950,18 +1133,22 @@
         canvas.style.cursor = rules.some((r) => near(point(e), r, 8)) ? "grab" : "default";
         return;
       }
-      if (!down || e.pointerId !== down.id) return;
+      if (down ? e.pointerId !== down.id : e.pointerType !== "mouse") return;
       pointer = point(e);
-      target = pick(pointer);
+      const next = pick(pointer);
+      if (next && next !== target) tone(570, 760, 0.045, 0.025);
+      target = next;
       hud();
     };
     canvas.onpointerup = (e) => {
       if (!down || e.pointerId !== down.id) return;
       const p = point(e);
+      pointer = p;
       if (held && (down.placing || Math.hypot(p.x - down.x, p.y - down.y) > 9)) place(pick(p));
       down = null;
     };
-    canvas.onpointercancel = () => {
+    canvas.onpointercancel = (e) => {
+      if (down?.id !== e.pointerId) return;
       down = null;
       cancel();
     };
@@ -973,6 +1160,14 @@
         return;
       }
       if (ended || down) return;
+      const key = e.key.toLowerCase();
+      if (held === rules[1] && target === floor && (key === "a" || key === "d")) {
+        e.preventDefault();
+        const lane = clamp(Math.sign(directionAt(pointer)) + (key === "a" ? -1 : 1), -1, 1);
+        pointer = { x: W * (0.5 + lane / 3), y: F + 32 };
+        hud();
+        return;
+      }
       if (
         ![
           "1",
@@ -1009,6 +1204,7 @@
           return;
         }
         const choices = objects.filter(eligible);
+        pointer = null;
         const direction = ["ArrowRight", "ArrowDown"].includes(e.key) ? 1 : -1;
         target = choices[(choices.indexOf(target) + direction + choices.length) % choices.length];
       }
@@ -1039,6 +1235,10 @@
     let last = performance.now();
     function frame(now) {
       if (window.frameElement?.inert) {
+        if (down) {
+          down = null;
+          cancel();
+        }
         last = now;
         requestAnimationFrame(frame);
         return;
@@ -1052,7 +1252,11 @@
         load *= Math.exp(-13 * dt);
         if (!freeze) {
           const step = held && moves < 3 ? dt * 0.12 : dt;
-          for (let t = 0; t < step; t += 1 / 180) physics(Math.min(1 / 180, step - t));
+          carry += step;
+          while (carry >= tick) {
+            physics(tick);
+            carry -= tick;
+          }
           if (moves >= 3) {
             remaining = Math.max(0, remaining - dt);
             if (!remaining) finish(false);
