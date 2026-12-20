@@ -10,6 +10,15 @@ async function mount(host) {
   const forceWebGL = !adapter || adapter.info?.isFallbackAdapter === true;
   const renderer = new T.WebGPURenderer({ antialias: true, alpha: false, powerPreference, forceWebGL });
   await renderer.init();
+  // An incomplete HDR framebuffer can silently leave only the HUD visible.
+  if (renderer.backend.isWebGLBackend) {
+    const gl = renderer.getContext();
+    if (!gl.getExtension("EXT_color_buffer_float") && !gl.getExtension("EXT_color_buffer_half_float")) {
+      renderer.dispose();
+      host.dataset.backend = "canvas";
+      return;
+    }
+  }
   const scene = new T.Scene();
   scene.environment = reflections();
   scene.environmentIntensity = 0.54;
