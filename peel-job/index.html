@@ -922,10 +922,13 @@
     function near(p, o, pad = 0) {
       return Math.abs(p.x - o.x) < o.w / 2 + pad && Math.abs(p.y - o.y) < o.h / 2 + pad;
     }
+    function eligible(o) {
+      return o !== held.from && tags(o).length < 2;
+    }
     function pick(p) {
-      if (p.y > F) return floor;
+      if (p.y > F) return eligible(floor) ? floor : null;
       return [...metal, van, safe, divider, ...walls, floor].find(
-        (o) => near(p, o, compact ? 14 : 8) && tags(o).length < 2,
+        (o) => near(p, o, compact ? 14 : 8) && eligible(o),
       );
     }
     let down;
@@ -995,7 +998,7 @@
       if ("123".includes(e.key)) {
         if (e.target instanceof HTMLButtonElement) e.target.blur();
         peel(rules[Number(e.key) - 1]);
-        target = van;
+        target = objects.find(eligible);
       } else if (held) {
         if (e.key === "Escape") {
           cancel();
@@ -1005,7 +1008,7 @@
           place(target);
           return;
         }
-        const choices = objects.filter((o) => tags(o).length < 2);
+        const choices = objects.filter(eligible);
         const direction = ["ArrowRight", "ArrowDown"].includes(e.key) ? 1 : -1;
         target = choices[(choices.indexOf(target) + direction + choices.length) % choices.length];
       }
