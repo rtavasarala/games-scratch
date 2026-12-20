@@ -113,3 +113,29 @@ test("Cancel keeps the new sticker host when a coin is secured during preview", 
     [coin.secured, has(van, 1), moves].join();
   `), "true,true,1");
 });
+
+test("An off-center coin hit spins the ingot and conserves linear momentum", () => {
+  const [spin, drift] = JSON.parse(simulate(960,440,`
+    const coin = coins[0];
+    bar.angle = 0;
+    coin.x = bar.x - bar.w/2 - coin.r + 1;
+    coin.y = bar.y - 10;
+    coin.vx = 300;
+    collide(coin, bar);
+    JSON.stringify([bar.spin, coin.m * coin.vx + bar.m * bar.vx - 300]);
+  `));
+  assert.ok(spin > 0);
+  assert.ok(Math.abs(drift) < 1e-7);
+});
+
+test("Moving dock rolls the wheels; a captured load compresses the suspension", () => {
+  assert.equal(simulate(960,440,`
+    level = 1;
+    start();
+    coins[0].x = van.x;
+    coins[0].y = van.y;
+    coins[0].vy = 160;
+    for (let i = 0; i < 20; i++) physics(tick);
+    van.travel > 0 && van.heave > 0 && van.pitch !== 0;
+  `), true);
+});

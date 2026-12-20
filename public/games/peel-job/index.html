@@ -556,6 +556,7 @@
       });
       safe = box("Safe", W * 0.175, compact ? 285 : 163, compact ? 157 : 184, 164);
       van = box("Van", W * job.dock, F - 57, compact ? 186 : 232, 114);
+      Object.assign(van, { travel: 0, heave: 0, pitch: 0, lift: 0, tilt: 0 });
       floor = box("Floor", W / 2, F + 36, W, 72);
       divider = box("Divider", W * 0.738, F - 85, 36, 170);
       walls = [
@@ -568,6 +569,7 @@
         body("Coin " + (i + 1), safe.x + safe.w / 2 + 17, safe.y + (i - 2) * 31, 15),
       );
       bar = body("Gold bar", W * 0.87, F - 23, 22, 1.75);
+      Object.assign(bar, { w: 49, h: 29, angle: -.09 });
       if (job.belt) safe.y += compact ? 116 : 48;
       if (job.shuttle) safe.y -= compact ? 75 : 32;
       coins.forEach((a,i) => a.y = safe.y + (i - 2) * 31);
@@ -732,7 +734,8 @@
       a.spin = 0;
       if (b.r) b.spin = 0;
     }
-    function contact(a, b, nx, ny, depth) {
+    // Contact arms are measured from the center of mass, in game coordinates.
+    function contact(a, b, nx, ny, depth, rx = -nx * a.r, ry = -ny * a.r) {
       if (depth < 0 || (glue && glue[0] === a && glue[1] === b)) return;
       const ia = 1 / a.m, ib = b.r ? 1 / b.m : 0, mass = 1 / (ia + ib);
       const correction = mass * depth;
@@ -742,7 +745,7 @@
         b.x -= nx * correction * ib;
         b.y -= ny * correction * ib;
       }
-      const x = a.x - nx * a.r, y = a.y - ny * a.r;
+      const x = a.x + rx, y = a.y + ry;
       if (!glue && (has(a, 2) || has(b, 2))) {
         glue = [a, b, a.x - b.x, a.y - b.y];
         join();
@@ -751,19 +754,20 @@
         return;
       }
       const dx = a.vx - (b.vx ?? 0), dy = a.vy - (b.vy ?? 0);
-      const speed = dx * nx + dy * ny;
+      const inertia = a === bar ? 12 * ia / (a.w ** 2 + a.h ** 2) : 2 * ia / (a.r ** 2);
+      const armN = rx * ny - ry * nx, armT = rx * nx + ry * ny;
+      const speed = dx * nx + dy * ny + armN * a.spin;
       if (speed > 0) return;
       const spring = (has(a, 1) || has(b, 1)) && a.springTime <= 0 && !(b.springTime > 0);
       const restitution = speed > -60 ? 0 : b.r ? 0.52 : b === floor ? 0.21 : 0.34;
-      const normal = -mass * speed * (1 + restitution);
-      // Disc inertia = mr²/2. Limit the impulse at the contact patch by Coulomb friction.
-      const slip = -ny * dx + nx * dy - a.spin * a.r - (b.r ? b.spin * b.r : 0);
-      const limit = normal * (b === floor ? 0.47 : 0.26);
-      const friction = clamp(-slip * mass / 3, -limit, limit);
+      const normal = -speed * (1 + restitution) / (ia + ib + armN ** 2 * inertia);
+      const slip = -ny * dx + nx * dy + armT * a.spin - (b.r ? b.spin * b.r : 0);
+      const limit = normal * (b === floor ? 0.47 : b === divider ? 0.04 : 0.26);
+      const friction = clamp(-slip / (ia + 3 * ib + armT ** 2 * inertia), -limit, limit);
       let jn = normal, jt = friction;
       if (spring) {
         // A charged pad supplies finite energy; heavier payloads rise less.
-        const launch = ny < -0.5 ? Math.sqrt(2 * gravity * (F - 46) * bar.m) : 560;
+        const launch = ny < -0.5 ? Math.sqrt(2 * gravity * Math.min(F - 46, 380) * bar.m) : 560;
         const tilt = b === floor ? aim : 0;
         jn = mass * (Math.hypot(speed * restitution, launch / Math.sqrt(mass)) * Math.cos(tilt) - speed);
         jt += launch * Math.sqrt(mass) * Math.sin(tilt);
@@ -780,7 +784,8 @@
       const jx = jn * nx - jt * ny, jy = jn * ny + jt * nx;
       a.vx += jx * ia;
       a.vy += jy * ia;
-      a.spin -= 2 * friction * ia / a.r;
+      // The spring launch acts through the center, not through one corner.
+      a.spin += (armN * normal + armT * friction) * inertia;
       if (b.r) {
         b.vx -= jx * ib;
         b.vy -= jy * ib;
@@ -791,7 +796,40 @@
         a.vx -= Math.sign(a.vx) * drag;
       }
     }
+    function bullionContact(b) {
+      const u = Math.cos(bar.angle), v = Math.sin(bar.angle);
+      const dx = bar.x - b.x, dy = bar.y - b.y;
+      const hw = bar.w / 2, hh = bar.h / 2;
+      if (Math.abs(dx) > 30 + b.w / 2 || Math.abs(dy) > 30 + b.h / 2) return;
+      const axes = [[u,v], [-v,u]];
+      if (b.r) {
+        // Test the closest corner as well as the two face normals.
+        const sx = clamp(-dx*u - dy*v, -hw, hw), sy = clamp(dx*v - dy*u, -hh, hh);
+        const x = dx + sx*u - sy*v, y = dy + sx*v + sy*u;
+        const d = Math.hypot(x,y);
+        if (d > .001) axes.push([x/d, y/d]);
+      } else axes.push([1,0], [0,1]);
+      let depth = Infinity, nx, ny;
+      for (const [x,y] of axes) {
+        const radius = hw*Math.abs(x*u+y*v) + hh*Math.abs(y*u-x*v);
+        const other = b.r || (b.w*Math.abs(x) + b.h*Math.abs(y)) / 2;
+        const distance = dx*x + dy*y;
+        const overlap = radius + other - Math.abs(distance);
+        if (overlap < 0) return;
+        if (overlap < depth) {
+          depth = overlap;
+          nx = distance < 0 ? -x : x;
+          ny = distance < 0 ? -y : y;
+        }
+      }
+      // On parallel faces use the nearest point along the face, not an arbitrary corner.
+      const edge = (n, size, center) => Math.abs(n) < .008 ? clamp(center, -size, size) : -Math.sign(n)*size;
+      const x = edge(nx*u + ny*v, hw, b.r ? -dx*u-dy*v : 0);
+      const y = edge(ny*u - nx*v, hh, b.r ? dx*v-dy*u : 0);
+      contact(bar, b, nx, ny, depth, x*u-y*v, x*v+y*u);
+    }
     function collide(a, b) {
+      if (a === bar || b === bar) return bullionContact(a === bar ? b : a);
       let x = a.x - b.x, y = a.y - b.y;
       if (!b.r) {
         x -= clamp(x, -b.w / 2, b.w / 2);
@@ -815,7 +853,14 @@
     }
     function physics(dt) {
       clock += dt;
+      const velocity = van.vx;
       fixtures();
+      const cargo = coins.filter(a => a.secured).length + (bar.inside ? bar.m : 0);
+      van.travel += van.vx * dt;
+      van.lift += (160 * (cargo * .64 - van.heave) - 14 * van.lift) * dt;
+      van.heave = clamp(van.heave + van.lift * dt, -4, 8);
+      van.tilt += (-120 * van.pitch - 12 * van.tilt) * dt - (van.vx - velocity) * .004;
+      van.pitch = clamp(van.pitch + van.tilt * dt, -.07, .07);
       for (const [i, coin] of coins.entries()) {
         if (!coin.secured) continue;
         coin.x = van.x - van.w * .16 + (i % 3 - 1) * 31 + (i > 2 ? 15 : 0);
@@ -829,7 +874,8 @@
         a.cool -= dt;
         a.flight -= dt;
         a.springTime -= dt;
-        a.fx = job.belt && a.y + a.r >= F - 1 ? -job.belt * a.m : 0;
+        const foot = a === bar ? (Math.abs(Math.sin(a.angle))*a.w + Math.abs(Math.cos(a.angle))*a.h)/2 : a.r;
+        a.fx = job.belt && a.y + foot >= F - 1 ? -job.belt * a.m : 0;
         a.fy = a.m * gravity;
         if (a === drone) {
           a.fx = a.m * ((W * (0.55 + 0.26 * Math.sin(clock * 1.55)) - a.x) * 9 - a.vx * 3);
@@ -859,6 +905,7 @@
         a.vy += a.fy * dt / a.m;
         a.x += a.vx * dt;
         a.y += a.vy * dt;
+        if (a === bar) a.spin *= Math.exp(-1.8 * dt);
         a.angle += a.spin * dt;
       }
       for (let pass = 0; pass < 4; pass++) {
@@ -882,6 +929,9 @@
             for (const rule of tags(a))
               rule.host = [van, safe, ...walls].find(o => tags(o).length < 2);
           }
+          const impact = a.m * clamp(a.vy, 50, 380);
+          van.lift += impact * .16;
+          van.tilt += (a.x - van.x) / van.w * impact * .008;
           load = 6;
           tone(650 + i * 90, 1150 + i * 100, 0.18, 0.08);
           burst(a.x, a.y, gold);
