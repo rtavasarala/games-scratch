@@ -1092,7 +1092,7 @@
       }
       const relay = bug.hits.size && !bug.hits.has(g);
       bug.hits.add(g);
-      if (!bug.hitCooldown) {
+      if (relay || !bug.hitCooldown) {
         bug.hitCooldown = .12;
         bug.strikes++;
         if (bug.shield && bug.strikes >= 2) {
