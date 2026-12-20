@@ -1,0 +1,72 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+
+const read = name => readFileSync(new URL(name, import.meta.url), "utf8");
+const source = read("campaign.js") + "\n" + read("index.html").split("<script>")[1].split("</script>")[0];
+
+function simulate(width, height, scenario) {
+  const noop = () => {};
+  const canvas = {
+    style: {}, close: noop, showModal: noop, querySelector: () => ({}),
+    getContext: () => ({ setTransform: noop }),
+    getBoundingClientRect: () => ({ width, height }),
+  };
+  return runInNewContext(source + "\n" + scenario, {
+    window: {}, document: { querySelector: () => canvas, getElementById: () => canvas, addEventListener: noop },
+    devicePixelRatio: 1, matchMedia: () => ({ matches: true }), performance,
+    ResizeObserver: class { observe() {} }, requestAnimationFrame: noop,
+  });
+}
+
+for (const [width, height] of [[960,440],[360,510]]) {
+  test('All contracts can be cleared at ' + width, () => {
+    const missed = simulate(width, height, `
+      jobs.filter((entry, i) => {
+        level = i;
+        start();
+        function waitFor(predicate, seconds) {
+          for (let j=0; j<seconds/tick; j++) {
+            physics(tick);
+            if(predicate()) return true;
+          }
+          return false;
+        }
+        waitFor(() => false, 1);
+        if (job.jammer) { peel(rules[2]); place(drone); }
+        peel(rules[0]); place(van);
+        if (!waitFor(() => coins.every(a => a.inside), 3)) return true;
+        peel(rules[1]); pointer = {x: 50}; place(floor);
+        return !waitFor(() => bar.inside && ready(), job.jammer ? 2 : 4);
+      }).map(j => j.name).join(", ");
+    `);
+    assert.equal(missed, "");
+  });
+}
+
+test("Records prioritize medals, break ties on time and work without storage", () => {
+  assert.equal(simulate(960, 440, `
+    record(0, 2, 4);
+    record(0, 1, 1);
+    record(0, 2, 6);
+    record(0, 2, 3);
+    [frontier(), records[0].stars, records[0].time].join();
+  `), "1,2,3");
+});
+
+test("The last job needs both gold and a disabled lock", () => {
+  assert.equal(simulate(960, 440, `
+    level = jobs.length - 1;
+    start();
+    for (const coin of coins) coin.inside = true;
+    const checks = [ready()];
+    bar.inside = true;
+    checks.push(ready());
+    peel(rules[2]); place(drone);
+    checks.push(ready());
+    bar.inside = false;
+    checks.push(ready());
+    checks.join();
+  `), "false,false,true,false");
+});

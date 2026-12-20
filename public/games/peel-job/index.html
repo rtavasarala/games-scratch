@@ -519,7 +519,7 @@
       return !has(drone, 2) && (job.jammer || (job.scan && clock % job.scan < job.scan * .55));
     }
     function ready() {
-      return coins.filter(o => o.inside).length >= job.quota && (!job.gold || bar.inside) && !locked();
+      return coins.filter(o => o.inside).length >= job.quota && (!job.gold || !!bar.inside) && !locked();
     }
     function hud() {
       const amount = coins.filter(o => o.inside).length;
