@@ -949,7 +949,10 @@
       if (bug) bug.winds++;
       drive(g, clamp(g.speed * 0.24 + amount, -1000, 1000));
       spin = g.speed / 100;
-      started = true;
+      if (!started) {
+        started = true;
+        hud();
+      }
       tone(120, 0.16, 570);
       const [x, y] = keyPos(g);
       burst(x, y, gold);
