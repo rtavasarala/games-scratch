@@ -1092,7 +1092,12 @@
             : !rope
               ? "Catch it before the broth!"
               : "";
-        label(note, peg.x, floor - 38, 19, stress > 0.75 ? red : cream, 6);
+        if (note && buns.every(b => b.y + b.r < floor - 78)) {
+          c.font = '1000 19px "Arial Black",Arial,sans-serif';
+          const width = c.measureText(note).width + 30;
+          box(peg.x - width / 2, floor - 56, width, 36, 18, ink);
+          label(note, peg.x, floor - 37, 19, stress > 0.75 ? red : cream);
+        }
       }
     }
     function draw() {
@@ -1108,8 +1113,8 @@
       oval(peg.x, peg.y - 3, 19, 19, gold, "#ffeaa7");
       label("★", peg.x, peg.y - 2, 23, "#a84a2a");
       if (waiting) label("WRAP TO SPLIT", peg.x, peg.y + 36, 14, "#fcb983");
-      guide();
       noodle();
+      guide();
       buns.forEach(dumpling);
       broth();
       for (const f of fx) {
