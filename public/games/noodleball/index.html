@@ -132,7 +132,7 @@
       byId("headline").textContent = end;
       byId("stars").textContent = rating(stars);
       byId("summary").textContent = served + "/" + ticket.quota + " served  ·  " + score + " pts";
-      byId("goals").textContent = tears + " tears  ·  Par " + ticket.goal + "  ·  Best " + best;
+      byId("goals").textContent = tears + " tears  ·  Par " + ticket.goal + "  ·  Best clear " + best;
       byId("advice").textContent = !stars ? lastMiss : stars === 3 ? "Perfect service!" :
         "Earn all three: no tears and at least " + ticket.goal + " points in one run.";
       byId("again").hidden = destination() === ticket;
@@ -1177,7 +1177,7 @@
       box(0, H - 62, W, 62, 0, ink);
       label(String(score).padStart(5, "0"), 78, H - 30, 27, gold);
       label("PAR  " + ticket.goal, W - 78, H - 40, 16);
-      label("BEST  " + best, W - 78, H - 19, 15, gold);
+      label("BEST CLEAR  " + best, W - 78, H - 19, 14, gold);
       const ready = energy === 3 || focus;
       box(W / 2 - 82, H - 53, 164, 44, 22, ready ? mint : "#49334b");
       label(focus ? "SLOW  " + focus.toFixed(1) : "FOCUS  " + energy + "/3", W / 2, H - 30, 19, ready ? ink : cream);
