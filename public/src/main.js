@@ -47,3 +47,8 @@ menu.addEventListener("close", () => {
   player.inert = false;
   player.focus();
 });
+
+// Back can restore the entire page, including the open dialog and paused frame.
+window.addEventListener("pageshow", event => {
+  if (event.persisted && menu.open) menu.close();
+});

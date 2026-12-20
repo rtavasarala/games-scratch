@@ -74,6 +74,10 @@ try {
       await press(menu.locator('a[href="/?game=' + next.slug + '"]'));
       await page.waitForURL("/?game=" + next.slug);
     }
+    await page.goBack();
+    await page.waitForURL("/?game=noodleball");
+    await page.locator("iframe:not([inert])").waitFor({timeout: 3000});
+    assert.ok(!await menu.isVisible());
     await page.goto("/peel-job/");
     await page.waitForURL("/?game=peel-job");
     assert.deepEqual(errors, []);
