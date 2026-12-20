@@ -23,6 +23,9 @@ try {
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
     page.on("response", (response) => {
       if (response.status() >= 400 || new URL(response.url()).origin !== new URL(baseURL).origin)
         errors.push(response.url());
@@ -43,11 +46,23 @@ try {
         JSON.stringify(Array.from({ length: 15 }, () => ({ stars: 1, time: 30 }))),
       );
     }, fallback);
+    if (!touch) {
+      await page.addInitScript(() => {
+        const hidden = new CSSStyleSheet();
+        hidden.replaceSync("canvas { width: 0 !important; height: 0 !important; }");
+        document.adoptedStyleSheets = [hidden];
+      });
+    }
     await page.goto("/?game=peel-job");
     const frame = page.frameLocator("iframe");
     const canvas = frame.locator("canvas");
-    await canvas.waitFor();
+    await canvas.waitFor({ state: "attached" });
     const game = page.frames().find((f) => f.parentFrame());
+    if (!touch) {
+      assert.equal(await game.evaluate("canvas.clientWidth === 0 && clock === 0 && !renderVault"), true);
+      await game.evaluate(() => { document.adoptedStyleSheets = []; });
+    }
+    await canvas.waitFor();
     const wait = (expr) => game.waitForFunction(expr, null, { timeout: 20000 });
     const capture = async (name) => {
       if (process.env.CAPTURE)
@@ -61,6 +76,23 @@ try {
       return [bounds.x + x, bounds.y + y];
     };
     await wait("clock > .35");
+    if (!touch) {
+      for (const w of [1024, width]) {
+        const previous = await game.evaluate("canvas.width");
+        await page.setViewportSize({ width: w, height });
+        await wait("canvas.width !== " + previous + " && c.getImageData(canvas.width-1,100,1,1).data[3] === 255");
+      }
+      // Inspect the middle of each card, excluding the dark outline.
+      const ink = await game.evaluate(() => rules.map(({ x, y }) => {
+        const { a, d, e, f } = c.getTransform();
+        const pixels = c.getImageData(x * a + e - 30, y * d + f - 9, 60, 18).data;
+        let count = 0;
+        for (let i = 0; i < pixels.length; i += 4)
+          if (pixels[i] < 40 && pixels[i+1] < 60 && pixels[i+2] < 70) count++;
+        return count;
+      }));
+      assert.ok(ink.every(count => count > 70 && count < 900), "Missing sticker lettering: " + ink);
+    }
     const details = await canvas.evaluate((el) => ({ ...el.dataset }));
     console.log(width, details);
     if (fallback) assert.equal(details.renderer, "WebGL2");

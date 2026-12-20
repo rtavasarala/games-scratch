@@ -22,15 +22,6 @@ function sticker(scene, k, rule, index, { job, W, H }) {
     c.lineWidth = 8;
     c.strokeStyle = "#07141d";
     c.stroke();
-    c.save();
-    c.translate(w * 0.47, h * 0.52);
-    if (job.reverse) c.scale(-1, 1);
-    c.fillStyle = "#07141d";
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.font = "1000 94px Arial";
-    c.fillText(name, 0, 0, w - 115);
-    c.restore();
     c.strokeStyle = "#ffffffa0";
     c.lineWidth = 4;
     c.beginPath();
@@ -61,7 +52,7 @@ function sticker(scene, k, rule, index, { job, W, H }) {
     h * 1.05,
   );
   let prev;
-  return ({ held, drag, elapsed, reduced }) => {
+  function animate({ held, drag, elapsed, reduced }) {
     const lift = held === rule;
     sheet.visible = !lift || !!drag;
     if (!sheet.visible) return;
@@ -90,7 +81,27 @@ function sticker(scene, k, rule, index, { job, W, H }) {
     }
     pos.needsUpdate = true;
     geo.computeVertexNormals();
-  };
+  }
+  // Keep the lettering at HUD resolution even when the GPU loses a texture.
+  function label(c, { held, drag }) {
+    if (!sheet.visible) return;
+    const { x, y } = held === rule ? drag : rule;
+    const size = sheet.scale.x / (1 - sheet.position.z / focal);
+    c.save();
+    c.translate(x, y);
+    c.rotate(-sheet.rotation.z);
+    c.scale(job.reverse ? -size : size, size);
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.font = "900 " + Math.round(h * 0.49) + "px Arial, sans-serif";
+    c.lineWidth = 3;
+    c.strokeStyle = color;
+    c.strokeText(name, 0, 1, w - 24);
+    c.fillStyle = "#07141d";
+    c.fillText(name, 0, 1, w - 24);
+    c.restore();
+  }
+  return { animate, label };
 }
 
 function build(scene, state) {
@@ -121,7 +132,10 @@ function build(scene, state) {
       updateVan(t, paint, reduced);
       updateDrone(t, jammed);
       for (const update of updateCargo) update(t);
-      for (const update of stickers) update(state);
+      for (const sticker of stickers) sticker.animate(state);
+    },
+    labels(c, state) {
+      for (const sticker of stickers) sticker.label(c, state);
     },
   };
 }
@@ -132,7 +146,7 @@ async function image(name) {
   img.src = "/assets/ingame/peel-job/" + name + ".webp";
   try {
     await img.decode();
-    return img;
+    return img.naturalWidth && img.naturalHeight ? img : null;
   } catch {
     // Standalone builds can use the procedural material and panorama instead.
     return null;
@@ -166,7 +180,7 @@ export async function createRenderer(canvas, getState, onLoss) {
   const [steel, floor, ...panoramas] = await art;
   let room;
   function prepare(state) {
-    const { W, H, ox, oy, scale } = state;
+    const { W, H, ox, oy, scale, jx = 0, jy = 0 } = state;
     if (room?.safe !== state.safe) {
       room?.dispose();
       const panorama = panoramas[Math.floor(state.level / 5)];
@@ -179,14 +193,14 @@ export async function createRenderer(canvas, getState, onLoss) {
     const width = W + (2 * ox) / scale,
       height = H + (2 * oy) / scale;
     const surface = renderer.domElement;
-    if (surface.width !== canvas.width || surface.height !== canvas.height)
-      renderer.setSize(canvas.width, canvas.height, false);
+    const w = Math.max(1, canvas.width), h = Math.max(1, canvas.height);
+    if (surface.width !== w || surface.height !== h) renderer.setSize(w, h, false);
     camera.position.set(W / 2, -H * 0.33, focal);
     camera.fov = (2 * Math.atan(height / (2 * focal)) * 180) / Math.PI;
-    camera.setViewOffset(width, height, 0, H * 0.17, width, height);
+    camera.setViewOffset(width, height, -jx, H * 0.17 - jy, width, height);
     camera.updateProjectionMatrix();
     room.animate(state);
-    return { surface, width, height };
+    return surface;
   }
   prepare(getState());
   scene.updateMatrixWorld();
@@ -201,10 +215,16 @@ export async function createRenderer(canvas, getState, onLoss) {
     renderer.dispose();
   };
   return (c, state) => {
-    const { ox, oy, scale } = state;
-    const { surface, width, height } = prepare(state);
+    if (!canvas.width || !canvas.height) return;
+    const surface = prepare(state);
     renderer.render(scene, camera);
-    // One visible canvas remains the shell's input and HUD surface.
-    c.drawImage(surface, -ox / scale, -oy / scale, width, height);
+    if (!surface.width || !surface.height) return;
+    // Composite in backing pixels, independent of HUD padding, DPR and camera shake.
+    c.save();
+    if (state.job.reverse) c.setTransform(-1, 0, 0, 1, canvas.width, 0);
+    else c.resetTransform();
+    c.drawImage(surface, 0, 0, canvas.width, canvas.height);
+    c.restore();
+    room.labels(c, state);
   };
 }
