@@ -178,7 +178,12 @@ function districts3D(w, scene) {
     }
     batch(city);
     root.traverse(o=>{o.castShadow=o.receiveShadow=false;});
-    return {root,back,moving};
+    const world={root,back,moving};
+    w.artwork("backdrop-"+["harbor","ember","lunar"][index],map=>{
+      world.back=map;
+      back.dispose();
+    });
+    return world;
   }
 
   return (index,t,width,height,cx,cy)=>{

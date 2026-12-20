@@ -91,6 +91,19 @@ function workshop(T) {
   const iron = metal(0x394253,.78,.48), black = metal(0x111421,.58,.54);
   const navy = metal(0x203040,.55,.52), porcelain = lacquer(0xffedce,{metalness:.06});
   const ember = lit(0xff8927,3), pearl = lit(0xffe4ad,3), ice = lit(0x37fff2,2);
+  function artwork(name, apply) {
+    if (location.protocol === "file:") return;
+    new T.TextureLoader().load("/assets/ingame/crankyard/"+name+".webp", map => {
+      map.colorSpace=T.SRGBColorSpace;
+      map.anisotropy=4;
+      apply(map);
+    });
+  }
+  artwork("brass-metal",map=>{
+    brass.map=map;
+    brass.color.set(0xfff4d3);
+    brass.needsUpdate=true;
+  });
   const geometry = new Map();
   function cached(key, build) {
     if (!geometry.has(key)) geometry.set(key, build());
@@ -174,7 +187,7 @@ function workshop(T) {
       root.add(obj);
     }
   }
-  return {T,tau,random,group,reflections,metal,lacquer,lit,hide,
+  return {T,tau,random,group,reflections,metal,lacquer,lit,hide,artwork,
     brass,gilt,copper,steel,iron,black,navy,porcelain,ember,pearl,ice,
     mesh,box,ball,disk,ring,rod,polygon,cog,batch};
 }

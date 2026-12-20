@@ -5,6 +5,10 @@ function buildCabinet(w,scene) {
   const rose=lacquer(0xed245d), neon=lit(0xff3264,2.4);
   const azure=lacquer(0x267bff);
   const bed=metal(0x172a37,.52,.59);
+  w.artwork("enamel-plate",map=>{
+    bed.map=map;
+    bed.needsUpdate=true;
+  });
   const bankLight=lit(0xffb743,1.3);
   const gauges=[], floats=[];
   const screw=(x,y,z)=>{
@@ -123,7 +127,7 @@ function buildCabinet(w,scene) {
   const track=box(scene,iron,0,-108,-30,1,8,10);
 
   return (t)=>{
-    bed.color.set([0x172b3b,0x351922,0x141933][Math.floor(stage/4)]);
+    bed.color.set([0x94d3ff,0xff7872,0x999dff][Math.floor(stage/4)]);
     bankLight.color.set([0xffaf36,0xff5314,0x2ddaff][Math.floor(stage/4)]);
     for (let i=0;i<4;i++) {
       floats[i].rotation.z=(i%2?1:-1)*(t*.09+(calm?0:flywheel*.15));

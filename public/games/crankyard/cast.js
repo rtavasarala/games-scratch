@@ -138,12 +138,12 @@ function buildCast(w, scene) {
       const a=i*Math.PI/32;
       outline.push(new T.Vector2(33*Math.sin(a)*(1-.2*Math.cos(a)),44*Math.cos(a)));
     }
-    mesh(egg,enamel[1],new T.LatheGeometry(outline.reverse(),48));
+    mesh(egg,new T.LatheGeometry(outline.reverse(),48),enamel[1]);
     for (const y of [-13,-7,7,13])
       ring(egg,gilt,0,y,0,33*Math.sqrt(1-(y/44)**2)*(1-.2*y/44),1.8).rotation.x=Math.PI/2;
     for (let i=0; i<12; i++) {
       const a=i*tau/12, x=33*Math.sin(a), z=33*Math.cos(a);
-      const stone=mesh(egg,i%2?blush:emerald,jewel,x,0,z);
+      const stone=mesh(egg,jewel,i%2?blush:emerald,x,0,z);
       stone.scale.set(7,9,7);
       stone.rotation.y=a;
       ball(egg,gilt,x*.72,24,z*.72,2);

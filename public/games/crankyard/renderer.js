@@ -95,6 +95,7 @@ async function createRenderer(T) {
   const cast=buildCast(w,scene);
   const effects=atmosphere(w,scene);
   let view;
+  const prizePanel=document.querySelector("aside");
   function measure() {
     const rect=canvas.getBoundingClientRect(), prize=$("egg").getBoundingClientRect();
     const units=680/canvas.clientWidth;
@@ -103,6 +104,10 @@ async function createRenderer(T) {
     const cx=width/2-left, cy=top-height/2;
     const eggX=(prize.x+prize.width/2)*units-left, eggY=top-(prize.y+prize.height/2)*units;
     const size=Math.min(prize.width,prize.height)*units/131;
+    const panel=prizePanel.getBoundingClientRect();
+    prizePanel.style.setProperty("--cut",size*61/units+"px");
+    prizePanel.style.setProperty("--ex",prize.x+prize.width/2-panel.x-prizePanel.clientLeft+"px");
+    prizePanel.style.setProperty("--ey",prize.y+prize.height/2-panel.y-prizePanel.clientTop+"px");
     view={width,height,cx,cy,eggX,eggY,size};
     camera.fov=2*Math.atan(height/(distance*2))*180/Math.PI;
     camera.setViewOffset(width,height,cx-340,-cy-285,width,height);
