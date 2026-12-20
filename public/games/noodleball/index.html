@@ -8,7 +8,7 @@
   <title>Noodleball • Pocket Arcades</title>
   <link rel="stylesheet" href="./night.css" />
   <main>
-    <canvas tabindex="-1"
+    <canvas tabindex="0"
       aria-label="Noodleball. Drag below a bun, hold to catch, release to fill the order before three tears. Wrap the gold peg to split. Aim with arrows and hold Space. T opens the tour. F slows time. M toggles audio. R restarts."
     ></canvas>
     <button id="map" aria-label="Night tour and pause (T)"></button>
@@ -147,8 +147,8 @@
       unlock();
     }
     byId("map").onclick = byId("browse").onclick = openTour;
-    byId("sound").onclick = toggleAudio;
-    byId("focus").onclick = focusTime;
+    byId("sound").onclick = () => { toggleAudio(); canvas.focus(); };
+    byId("focus").onclick = () => { focusTime(); canvas.focus(); };
     byId("resume").onclick = byId("close").onclick = () => route.close();
     byId("restart").onclick = byId("again").onclick = () => choose(ticket);
     byId("advance").onclick = () => choose(destination());
