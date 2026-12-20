@@ -187,3 +187,15 @@ test("losing focus while loaded preserves shot until re-grab and release", () =>
     assert.ok(buns[0].vy < 0);
   `);
 });
+
+test("pre-serve Focus stays armed until play begins", () => {
+  simulate(390, 789, `
+    focusTime();
+    for (let i = 0; i < 300; i++) step(tick);
+    assert.equal(focus, 1.6);
+    assert.equal(energy, 0);
+    begin(30, 600);
+    step(tick);
+    assert.ok(focus < 1.6);
+  `);
+});

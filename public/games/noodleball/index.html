@@ -158,7 +158,7 @@
     let stampedAt, lastMiss;
     let ticket = tour[unlocked(book)], runTime, streak, stars, focus, energy, coin;
     function focusTime() {
-      if (waiting || end || focus || energy < 3) return;
+      if (end || focus || energy < 3) return;
       energy = 0;
       focus = 1.6;
       sound(960, 0.4, 320);
@@ -1180,7 +1180,7 @@
       label("BEST CLEAR  " + best, W - 78, H - 19, 14, gold);
       const ready = energy === 3 || focus;
       box(W / 2 - 82, H - 53, 164, 44, 22, ready ? mint : "#49334b");
-      label(focus ? "SLOW  " + focus.toFixed(1) : "FOCUS  " + energy + "/3", W / 2, H - 30, 19, ready ? ink : cream);
+      label(focus ? (waiting ? "FOCUS ARMED" : "SLOW  " + focus.toFixed(1)) : "FOCUS  " + energy + "/3", W / 2, H - 30, 19, ready ? ink : cream);
       if (streak > 1) label(streak + " STREAK", 78, H - 13, 12, mint);
     }
     function guide() {
