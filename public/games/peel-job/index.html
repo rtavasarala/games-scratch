@@ -312,7 +312,7 @@
     <h2>THE <b>JOB</b></h2>
     <p>
       Move MAGNET to the van. Coins lock in on arrival. Meet the quota, then close the hatch.
-      For gold jobs, drop BOUNCE on the left floor to vault the divider. Bank while the bar is inside!
+      For gold jobs, drop BOUNCE on the floor toward the safe to vault the divider. Bank while the bar is inside!
     </p>
     <p>
       <b>1 · MAGNET</b> pulls metal. <b>2 · BOUNCE</b> launches on impact.
@@ -485,8 +485,8 @@
       floor = box("Floor", W / 2, F + 36, W, 72);
       divider = box("Divider", W * 0.738, F - 85, 36, 170);
       walls = [
-        box("Left wall", 10, F / 2, 20, F),
-        box("Right wall", W - 10, F / 2, 20, F),
+        box(job.reverse ? "Right wall" : "Left wall", 10, F / 2, 20, F),
+        box(job.reverse ? "Left wall" : "Right wall", W - 10, F / 2, 20, F),
         box("Ceiling", W / 2, 9, W, 18),
       ];
       drone = body("Drone", W * 0.65, compact ? 175 : 100, 27, 2);
@@ -546,7 +546,7 @@
       else if (locked()) hint = "Wait for green or STICK the drone.";
       else if (ready()) hint = bar.inside ? "Gold aboard! Close the hatch." :
         moves >= 3 ? "Bank before lockdown!" : "Bank or try BOUNCE on the left floor for gold.";
-      $("hint").textContent = hint;
+      $("hint").textContent = job.reverse ? hint.replace("left floor", "right floor") : hint;
     }
     function finish(bank) {
       if (ended || (bank && !ready())) return;
@@ -598,7 +598,8 @@
       return !p || Math.abs(p.x - W / 2) < W / 6 ? 0 : Math.sign(p.x - W / 2) * 0.38;
     }
     function aimName() {
-      return directionAt(pointer) < 0 ? "up-left" : directionAt(pointer) > 0 ? "up-right" : "straight up";
+      const dir = directionAt(pointer) * (job.reverse ? -1 : 1);
+      return dir < 0 ? "up-left" : dir > 0 ? "up-right" : "straight up";
     }
     function place(o) {
       if (!o || o.secured || o === held.from || tags(o).length >= 2) {
@@ -833,7 +834,11 @@
       c.textBaseline = "middle";
       c.fillStyle = color;
       c.font = weight + " " + size + "px Arial,sans-serif";
-      c.fillText(s, x, y);
+      c.save();
+      c.translate(x, y);
+      if (job.reverse) c.scale(-1, 1);
+      c.fillText(s, 0, 0);
+      c.restore();
     }
     function glow(x, y, r, color) {
       const g = c.createRadialGradient(x, y, 0, x, y, r);
@@ -1143,6 +1148,10 @@
       c.clearRect(-ox / scale, -oy / scale, canvas.width / scale, canvas.height / scale);
       c.save();
       c.translate(shake * (Math.random() - 0.5), shake * (Math.random() - 0.5));
+      if (job.reverse) {
+        c.translate(W, 0);
+        c.scale(-1, 1);
+      }
       room();
       for (const a of metal) {
         c.save();
@@ -1223,7 +1232,8 @@
     }
     function point(e) {
       const bounds = canvas.getBoundingClientRect();
-      return { x: (e.clientX - bounds.left - ox) / scale, y: (e.clientY - bounds.top - oy) / scale };
+      const x = (e.clientX - bounds.left - ox) / scale;
+      return { x: job.reverse ? W - x : x, y: (e.clientY - bounds.top - oy) / scale };
     }
     function near(p, o, pad = 0) {
       return Math.abs(p.x - o.x) < o.w / 2 + pad && Math.abs(p.y - o.y) < o.h / 2 + pad;
@@ -1288,7 +1298,7 @@
       const key = e.key.toLowerCase();
       if (held === rules[1] && target === floor && (key === "a" || key === "d")) {
         e.preventDefault();
-        const lane = clamp(Math.sign(directionAt(pointer)) + (key === "a" ? -1 : 1), -1, 1);
+        const lane = clamp(Math.sign(directionAt(pointer)) + (key === "a" ? -1 : 1) * (job.reverse ? -1 : 1), -1, 1);
         pointer = { x: W * (0.5 + lane / 3), y: F + 32 };
         hud();
         return;
