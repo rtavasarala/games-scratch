@@ -478,8 +478,8 @@
     function resize() {
       const { width: w, height: h } = canvas.getBoundingClientRect(),
         d = Math.min(Math.max(devicePixelRatio, w < 900 ? 1.5 : 1), 2);
-      canvas.width = w * d;
-      canvas.height = h * d;
+      if (canvas.width !== Math.floor(w * d)) canvas.width = w * d;
+      if (canvas.height !== Math.floor(h * d)) canvas.height = h * d;
       if (!ended && (!objects || compact !== w / h < 1)) {
         const old = objects,
           oldW = W,
@@ -1340,12 +1340,16 @@
       requestAnimationFrame(frame);
     }
     resize();
-    new ResizeObserver(resize).observe(canvas);
-    requestAnimationFrame(frame);
   </script>
   <script type="module">
     const bay = ["harbor", "foundry", "spire"][Math.floor(level / 5)];
     canvas.style.background = "center / cover url(/assets/ingame/peel-job/backdrop-" + bay + ".webp)";
+    intro();
+    new ResizeObserver(() => {
+      resize();
+      if (!renderVault) intro();
+    }).observe(canvas);
+    requestAnimationFrame(frame);
     try {
       const { createRenderer } = await import("./renderer.js");
       renderVault = await createRenderer(canvas, sceneState);
