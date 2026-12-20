@@ -24,7 +24,12 @@ private typealias GameWebView = WKWebView
 #endif
 
 final class GameSurface: ExactNativeInstance {
-    private let web = GameWebView()
+    private let web: GameWebView = {
+        let configuration = WKWebViewConfiguration()
+        // A held drag should control the game, not select the canvas.
+        configuration.preferences.isTextInteractionEnabled = false
+        return GameWebView(frame: .zero, configuration: configuration)
+    }()
     private var loaded: URL?
 
     override var view: ExactNativeView { web }
