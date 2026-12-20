@@ -103,3 +103,58 @@ function kitchenArt() {
     box(-6, -8, 12, 12, 2, ink, "#df812d", 3);
   });
 }
+
+// The receipt rail is above both the aiming guide and all scoring effects.
+function orderRail() {
+  const pitch = Math.min(40, (W - 242) / ticket.quota);
+  const start = W / 2 - (ticket.quota - 1) * pitch / 2;
+  const accent = districts[ticket.district].accent;
+  box(0, 83, W, 56, 0, "#361b30");
+  box(10, 86, W - 20, 4, 2, "#b86a49");
+  label(number(ticket) + " / " + (ticket.index === "daily" ? "SPECIAL" : "TOUR"), 65, 104, 14, accent);
+  label(ticket.name, 65, 124, ticket.name.length > 12 ? 12 : 15);
+  label("TEARS", W - 65, 104, 14, accent);
+  for (let i = 0; i < 3; i++) {
+    local(W - 88 + i * 23, 123, () => {
+      oval(0, 0, 8, 8, i < tears ? red : ink, cream, 2);
+      if (i < tears) path("M-3 -3 L3 3 M-3 3 L3 -3", null, ink, 2);
+    });
+  }
+  for (let i = 0; i < ticket.quota; i++) {
+    const current = i === served;
+    local(start + i * pitch, 89, () => {
+      c.scale(pitch / 38, 1);
+      if (current) glow(0, 21, 44, "#ffc54e75");
+      const h = current ? 52 : 42;
+      box(-16, 3, 32, h, 3, current ? gold : i < served ? cream : "#986252", ink, 2);
+      box(-5, -5, 10, 12, 2, "#c87545", ink, 2);
+      if (i < served) {
+        local(0, 25, () => {
+          if (!reduced.matches && i === served - 1) {
+            const size = 1 + Math.max(0, 1 - (clock - stampedAt) * 6) * 0.45;
+            c.scale(size, size);
+          }
+          oval(0, 0, 12, 12, null, "#b2312d", 3);
+          path("M-6 0 L-1 5 L7 -5", null, "#b2312d", 4);
+        });
+      } else {
+        label(String(i + 1), 0, 24, 20, current ? ink : cream);
+        if (current) path("M-7 38 L0 45 L7 38Z", ink);
+      }
+    });
+  }
+}
+
+function chiliPreview() {
+  const spread = reduced.matches ? 1 : clamp((clock % 3) * 2.4 - 0.35, 0, 1);
+  for (const sign of [-1, 1]) {
+    local(peg.x + sign * 56 * spread, 268 + 12 * spread, () => {
+      c.scale(spread, spread);
+      path("M-15 2 Q-15 -7 -4 -11 Q0 -18 5 -11 Q17 -7 15 3 Q13 13 0 13 Q-14 13 -15 2Z", cream, ink, 3);
+      for (const x of [-5, 5]) oval(x, 2, 2, 3, ink);
+      path("M-2 6 Q0 9 2 6", null, ink, 1.5);
+    });
+  }
+  box(peg.x - 82, 306, 164, 27, 13, ink);
+  label("CHILI  +1 BUN", peg.x, 320, 17, gold);
+}

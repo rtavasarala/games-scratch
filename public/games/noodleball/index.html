@@ -8,9 +8,9 @@
   <title>Noodleball • Pocket Arcades</title>
   <link rel="stylesheet" href="./night.css" />
   <main>
-  <canvas
-    aria-label="Noodleball. Drag below a bun, hold to catch, release to fill the order before three tears. Wrap the gold peg to split. Aim with arrows and hold Space. T opens the tour. F slows time. M toggles audio. R restarts."
-  ></canvas>
+    <canvas
+      aria-label="Noodleball. Drag below a bun, hold to catch, release to fill the order before three tears. Wrap the gold peg to split. Aim with arrows and hold Space. T opens the tour. F slows time. M toggles audio. R restarts."
+    ></canvas>
     <button id="map" aria-label="Night tour and pause (T)"></button>
     <button id="sound" aria-label="Mute (M)"></button>
     <button id="focus" aria-label="Focus: slow time (F)"></button>
@@ -23,7 +23,7 @@
     </header>
     <div id="stops"></div>
     <button id="daily"></button>
-    <p>One star each: fill the order, no tears, beat par.</p>
+    <p>One star each: fill the order, no tears, reach par.</p>
     <small>Drag across the falling buns or hold Space. Tilt with the end of your drag or arrow keys. Release on a green check. Bank off walls for +50%, hit the bell for multiball.</small>
     <p>Tap Focus or press F to slow time.</p>
     <small>Three serves refill it. A lucky coin refills it instantly and adds 75 points. Keep a streak for up to +50 per serve.</small>
@@ -131,7 +131,7 @@
       byId("stars").textContent = rating(stars);
       byId("summary").textContent = served + "/" + ticket.quota + " served  ·  " + score + " pts";
       byId("goals").textContent = tears + " tears  ·  Par " + ticket.goal + "  ·  Best " + best;
-      byId("advice").textContent = !stars ? ticket.tip : stars === 3 ? "Perfect service!" :
+      byId("advice").textContent = !stars ? lastMiss : stars === 3 ? "Perfect service!" :
         "Earn all three: no tears and at least " + ticket.goal + " points in one run.";
       byId("again").hidden = destination() === ticket;
       byId("again").textContent = "Replay";
@@ -152,6 +152,7 @@
     byId("advance").onclick = () => choose(destination());
     result.oncancel = e => { e.preventDefault(); openTour(); };
     const book = readBook();
+    let stampedAt, lastMiss;
     let ticket = tour[unlocked(book)], runTime, streak, stars, focus, energy, coin;
     function focusTime() {
       if (waiting || end || focus || energy < 3) return;
@@ -491,7 +492,9 @@
         ripple = { x: b.x, time: clock };
         burst(b.x, floor, "#ff883c");
       }
-      burst(W / 2, floor - 30, red, "TEAR!");
+      lastMiss = b ? "Bun fell in the broth. Stretch the noodle below it." :
+        "Strand snapped. Release before the noodle turns red.";
+      burst(W / 2, floor - 30, red, b ? "DROPPED!" : "SNAPPED!");
       if (rope)
         for (const v of [rope.a, rope.z])
           fx.push({
@@ -518,6 +521,7 @@
       const points = (b.bank ? 150 : 100) * heat * (double ? 2 : 1) + bonus;
       score += points;
       served++;
+      stampedAt = clock;
       bowl.pop = 1;
       burst(
         bowl.x,
@@ -641,6 +645,12 @@
           move(W - 26, Math.min(floor - 15, peg.y + 85 + aim));
         }
       }
+      if (rope?.thumb && clock - rope.start >= 0.15) {
+        rope.thumb = false;
+        rope.auto = true;
+        rope.a = { x: 26, y: peg.y + 85 };
+        move(W - 26, peg.y + 85);
+      }
       if (rope && !stretch(dt)) return;
       for (const b of [...buns]) {
         if (clock < b.readyAt) continue;
@@ -718,9 +728,20 @@
       pointer = e.pointerId;
       canvas.setPointerCapture(pointer);
       begin(x, y);
+      rope.thumb = e.pointerType === "touch";
+      rope.origin = { x, y };
     };
     canvas.onpointermove = (e) => {
-      if (e.pointerId === pointer) move(...point(e));
+      if (e.pointerId !== pointer) return;
+      const [x, y] = point(e);
+      if (rope.auto) {
+        const tilt = clamp((x - rope.origin.x) * 1.4, -120, 120);
+        rope.a.y = peg.y + 85 - tilt;
+        move(W - 26, peg.y + 85 + tilt);
+      } else {
+        if (Math.hypot(x - rope.origin.x, y - rope.origin.y) > 12) rope.thumb = false;
+        move(x, y);
+      }
     };
     canvas.onlostpointercapture =
       canvas.onpointercancel =
@@ -904,10 +925,7 @@
         });
       }
       box(0, 0, W, 137, 0, "#221629");
-      box(10, 86, W - 20, 52, 14, "#3c2231", "#99503e", 2);
-      label(served + "/" + ticket.quota + " SERVED", 78, 113, 17);
-      label(number(ticket) + "  /  " + ticket.name.toUpperCase(), W / 2, 113, W < 535 ? 16 : 20, districts[ticket.district].accent);
-      label("TEARS  " + tears + "/3", W - 74, 113, 17, tears ? red : cream);
+      orderRail();
       local(W / 2, 47, () => {
         c.transform(1, 0, -0.15, 1, 0, 0);
         c.scale(Math.min(1.25, (W - 148) / 350), 1.12);
@@ -979,6 +997,7 @@
         path("M-15 4 Q-1 4 2 -11 C21 -16 13 13 -15 4Z", red, ink, 2);
         path("M5 -11 L9 -16 L15 -16", null, "#266c50", 4);
       });
+      if (waiting && !end) return chiliPreview();
       label("×" + heat + " HOT", peg.x, 321, 18, heat > 1 ? mint : gold, 6);
     }
     function dumpling(b) {
@@ -1035,10 +1054,12 @@
     function trajectory(b) {
       const p = { ...b, ...fire(b) };
       let bank = false, cooldown = bell;
+      c.save();
       for (let i = 1; i < 180; i++) {
         const time = runTime + i * tick;
         bank = !!flight(p, time) || bank;
         cooldown = Math.max(0, cooldown - tick);
+        if (buns.length > 1) c.globalAlpha = clamp(1 - i / 52, 0.16, 1);
         const chili = hitsBell(p, cooldown);
         if (chili || p.y <= 210 || p.vy >= 0) {
           // With multiple buns, contact can change the outcome after release.
@@ -1048,6 +1069,7 @@
           }
           const color = chili ? gold : p.vy < 0 && p.y <= 210 && target(p, time) ? mint : red;
           oval(p.x, p.y, 11, 11, ink, color, 3);
+          if (chili) label("+1 BUN", p.x, p.y - 24, 17, gold, 6);
           if (chili || color === mint)
             local(p.x, p.y, () => path("M-5 0 L-1 4 L6 -4", null, color, 3));
           else local(p.x, p.y, () => path("M-4 -4 L4 4 M4 -4 L-4 4", null, red, 3));
@@ -1055,6 +1077,7 @@
         }
         if (!(i % 5)) oval(p.x, p.y, 3.5, 3.5, bank ? mint : cream, ink, 1.5);
       }
+      c.restore();
       const power = charge(b);
       box(b.x - 30, b.y + b.r + 17, 60, 9, 5, ink);
       box(b.x - 28, b.y + b.r + 19, 56 * power, 5, 3, power === 1 ? mint : gold);
@@ -1149,8 +1172,8 @@
         label(ticket.index === 0 ? "DRAG UNDER THE BUN" : ticket.tip, peg.x, y + 42, ticket.index === 0 ? 23 : 19, gold, 5);
         label("Hold to catch  •  Release to serve", peg.x, y + 71, 18);
         label(
-          matchMedia("(pointer: coarse)").matches || W < 520
-            ? "Tilt toward the chili for an extra bun"
+          matchMedia("(pointer: coarse)").matches
+            ? "One thumb: hold still, then slide to aim"
             : "SPACE hold   /   ← → aim   /   ↑ wrap",
           peg.x,
           y + 96,

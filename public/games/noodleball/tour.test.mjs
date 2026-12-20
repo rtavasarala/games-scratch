@@ -96,3 +96,25 @@ for (const [w, h] of [[1280, 665], [390, 789], [844, 335]]) {
     `);
   });
 }
+
+test("misses cannot stamp a slip; chili spawns a bun, only a bowl stamps", () => {
+  simulate(390, 789, `
+    waiting = false;
+    buns[0].y = floor;
+    step(tick);
+    assert.equal(tears, 1);
+    assert.equal(served, 0);
+    assert.equal(stampedAt, undefined);
+    Object.assign(buns[0], { readyAt: 0, x: peg.x, y: 315, vy: -450 });
+    step(tick);
+    assert.equal(buns.length, 2);
+    assert.equal(served, 0);
+    Object.assign(buns[0], { x: bowls[0].x, y: 211, vy: -450 });
+    step(tick);
+    assert.equal(served, 1);
+    assert.equal(stampedAt, clock);
+    tear();
+    assert.equal(served, 1);
+    assert.equal(tears, 2);
+  `);
+});
