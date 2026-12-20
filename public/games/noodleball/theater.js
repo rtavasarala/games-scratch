@@ -51,7 +51,9 @@ async function mount(host) {
     host.dataset.backend = "canvas";
   }
   renderer.onDeviceLost = fallback;
+  let warming = false, ready = false;
   window.renderTheater = s => {
+    if (warming) return false;
     try {
       const { clientWidth: width, clientHeight: height } = host;
       if (!width || !height) return false;
@@ -76,6 +78,15 @@ async function mount(host) {
       stage.position.set(-s.W / 2, s.H / 2, 0);
       updateKitchen(s);
       updateDistrict({ ...s, viewWidth });
+      if (!ready) {
+        // Keep the original field playable while the GPU prepares its pipelines.
+        warming = true;
+        renderer.compileAsync(scene, camera).then(() => {
+          ready = true;
+          warming = false;
+        }, fallback);
+        return false;
+      }
       renderer.render(scene, camera);
       host.dataset.backend = backend.isWebGPUBackend ? "webgpu" : "webgl2";
       return true;

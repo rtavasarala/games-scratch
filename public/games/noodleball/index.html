@@ -1294,6 +1294,10 @@
         c.translate(Math.sin(clock * 151) * shake, Math.cos(clock * 122) * shake);
       if (gpu) {
         box(0, 0, W, 137, 0, "#1c0b1cd9");
+        for (const x of [12, W - 12]) {
+          const hit = bankFlash && (bankSide > 0) === (x === 12);
+          box(x - 1.5, 137, 3, floor - 137, 1, hit ? mint : districts[ticket.district].accent);
+        }
         headerArt();
         landmark(true);
         kitchenArt(true);
