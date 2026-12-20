@@ -20,7 +20,7 @@
     body {
       margin: 0;
       background:
-        radial-gradient(ellipse at center, #422e58, transparent 73%),
+        radial-gradient(ellipse at top, var(--sky), transparent 73%),
         repeating-linear-gradient(120deg, #211932 0 14px, #241b36 14px 28px);
       color: var(--milk);
       font:
@@ -32,9 +32,9 @@
       user-select: none;
     }
     main {
-      width: min(96vw, 135svh, 1190px);
+      width: min(96vw, 123svh, 1190px);
       container-type: inline-size;
-      padding-bottom: 1em;
+      padding-bottom: 1cqw;
     }
     header,
     nav,
@@ -156,6 +156,30 @@
     }
     #score {
       font-size: 4cqw;
+    }
+    #stamps {
+      display: flex;
+      align-items: center;
+      gap: .18em;
+      padding: .23em .4em;
+      min-height: 1.4em;
+      background: #191429;
+      border-block: 1px dashed #98759f;
+      margin-bottom: .3em;
+    }
+    #stamps span {
+      width: .84em;
+      height: 1em;
+      border-radius: 50% 50% 48% 48% / 65% 65% 35% 35%;
+      background: var(--mint);
+      color: var(--ink);
+      display: grid;
+      place-content: center;
+      font-size: .85em;
+    }
+    #stamps:empty::before { content: "NO EGGS YET"; font: bold .76em monospace; color: #cbb5dc; }
+    @media (prefers-reduced-motion: no-preference) {
+      #stamps span:last-child { animation: pop .2s ease-out; }
     }
     #dots {
       display: flex;
@@ -342,11 +366,101 @@
         70% { transform: scale(1.03); }
       }
     }
+    #tour {
+      width: auto;
+      padding: 0 1em;
+      color: var(--gold);
+      font: bold 1.8cqw monospace;
+    }
+    .strip {
+      background: #181329eb;
+      border-radius: 1.4cqw;
+      padding: .7cqw 1.5cqw;
+      margin-bottom: 1.3cqw;
+      font: bold 1.7cqw monospace;
+    }
+    #mission { color: var(--mint); white-space: pre; }
+    #focus {
+      width: 100%;
+      background: #2c6777;
+      color: #befffa;
+      height: 4cqw;
+      margin-top: .6cqw;
+    }
+    #focus:disabled { background: #373054; color: #b4a8c9; }
+    #egg { height: 10cqw; }
+    button:focus-visible { outline: 3px solid var(--mint); }
+    button:enabled:hover { filter: brightness(1.16); }
+    #map { width: 94vw; max-width: 570px; padding: 16px; }
+    #map p { font-size: 14px; }
+    #route { display: grid; grid-template-columns: repeat(4,1fr); gap: 6px; }
+    #route h3 { grid-column: 1/-1; margin: 6px 0 0; font-size: 16px; }
+    #route button { padding: 6px 0; font-size: 13px; }
+    #route button[aria-current] { border-color: var(--mint); }
+    #route button:disabled { opacity: .55; cursor: default; }
+    #route small { display: block; color: var(--gold); font-size: 14px; }
+    #kit {
+      width: 100%; color: var(--milk); font: inherit; font-size: 14px;
+      background: var(--ink); border: 2px solid #83698d; border-radius: 10px;
+      padding: 9px;
+    }
+    #end { text-align: center; }
+    #end button { width: 100%; margin-top: 8px; }
+    #award { color: var(--gold); font-size: 30px; letter-spacing: .25em; }
+    #dial { display: block; width: min(240px, 65vw); margin: 12px auto 0; }
+    #needle { transform-origin: 120px 112px; transform: rotate(var(--reading)); }
+    @media (prefers-reduced-motion: no-preference) {
+      #end[open] #needle { animation: sweep .6s ease-out; }
+      @keyframes sweep { from { transform: rotate(-85deg); } }
+    }
+    #next { background: var(--mint); color: var(--ink); }
+    @media (max-aspect-ratio: 6/5) {
+      main { width: min(96vw, 51svh); }
+      h1 { font-size: 5.8cqw; }
+      #tour { font-size: 3.1cqw; padding: 0 .5em; white-space: nowrap; }
+      .strip {
+        flex-direction: column;
+        font-size: 4cqw;
+        gap: 1cqw;
+        margin-bottom: 3cqw;
+        padding: 2cqw;
+        border-radius: 3cqw;
+      }
+      #focus { height: 10cqw; margin-top: 2cqw; }
+      #egg { height: 23cqw; }
+      #route { grid-template-columns: 1fr 1fr; }
+      #route button { padding: 3px; }
+    }
+    @media (min-aspect-ratio: 19/10) and (max-height: 480px) {
+      main { width: min(96vw, 185svh); }
+      header { height: 7cqw; }
+      h1 { font-size: 4.2cqw; }
+      nav button { width: 5.7cqw; height: 5.7cqw; }
+      #tour { font-size: 2.2cqw; }
+      .strip { margin-bottom: .8cqw; font-size: 2cqw; }
+      section { grid-template-columns: 46fr 52fr; }
+      aside {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1cqw;
+        padding: 1cqw;
+        font-size: 2cqw;
+      }
+      #hint { grid-column: span 2; }
+      #collect, #focus { height: 5.3cqw; }
+      #egg { height: 13cqw; }
+      label { font-size: 1.6cqw; }
+      footer { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; }
+    }
   </style>
   <main>
     <header>
       <h1>CRANK<span>YARD</span></h1>
       <nav>
+        <button id="tour" aria-label="Shift map"></button>
         <button id="sound" aria-label="Toggle sound">
           <svg viewBox="0 0 24 24">
             <path d="M1 8h5l7-6v20l-7-6H1z" />
@@ -362,6 +476,7 @@
         ><button id="help" aria-label="How to play">?</button>
       </nav>
     </header>
+    <div class="row strip"><strong id="location"></strong><span id="mission"></span></div>
     <section>
       <canvas
         width="1360"
@@ -373,10 +488,12 @@
           <div class="row"><label>BEETLE</label><b id="round"></b></div>
           <div id="dots"></div>
           <div class="row"><label>BANKED</label><b id="score"></b></div>
+          <div id="stamps" role="img" aria-label="No banked eggs"></div>
           <div class="row"><label>BEST</label><b id="best"></b></div>
+          <button id="focus" title="Slow time (S)">FOCUS</button>
         </div>
         <div class="prize">
-          <div class="row"><label>PRIZE EGG</label><b id="combo"></b></div>
+          <div class="row"><label id="risk">AT RISK</label><b id="combo"></b></div>
           <button id="egg" aria-label="Tug prize string">
             <svg
               viewBox="0 0 180 140"
@@ -439,9 +556,20 @@
       <span
         ><strong>DRAG</strong> to move · <strong>TAP FACE</strong> to
         clutch</span
-      ><span>SPACE wind · F bump · H help</span>
+      ><span>SPACE wind · F bump · S focus · H help</span>
     </footer>
   </main>
+  <dialog id="map" aria-labelledby="tourTitle">
+    <div class="row"><h2 id="tourTitle">Shift map</h2><button id="back">Back</button></div>
+    <p id="summary"></p>
+    <select id="kit" aria-label="Tool for next shift">
+      <option value="clock">Clock · Start with two focus charges</option>
+      <option value="spring">Spring · Faster bumper reset (3 ★)</option>
+      <option value="safe">Safe · Block one egg loss per shift (8 ★)</option>
+    </select>
+    <div id="route"></div>
+    <p>Clear the goal quota to unlock the next shift. Extra stars: two bolts and the point target. Pick a shift to start fresh with the selected tool.</p>
+  </dialog>
   <dialog id="manual">
     <h2>Clockwork derby</h2>
     <p>
@@ -459,22 +587,40 @@
       the stored counter.
     </p>
     <p>
-      <strong>Triangle = jam!</strong> Move a gear before the red ring fills or
-      lose the egg. Pull the string to bank safely, or keep your streak for
+      <strong>Triangle = jam!</strong> Tap the marked axle or move a gear before
+      time runs out. Press M twice to confirm a risky move. Stamped eggs are safe;
+      bank now or keep your streak for
       bigger prizes.
     </p>
     <p>
       Tap either pink bumper or press F to spring both up. Time it just before contact to save a falling beetle. The rings refill between strikes.
     </p>
     <p>
-      1–3 select · Space / ← → wind · C clutch · M move · B bank · R restart
+      <strong>Focus (S)</strong> slows time for precision hits. Recharge with a counter, relay or gold bolt. Only punched beetles collect bolts (+2) and score. Blue pins bounce; hot red vents burn unbanked points. Watch the arrows for wind.
+    </p>
+    <p>
+      Score in two winds or fewer for +2. The last beetle in each district wears a crown: land two punches to break its shield and score two goals.
+    </p>
+    <p>
+      1–3 select · Space / ← → wind · C clutch · M move · B bank · R restart · P map
     </p>
     <button>Back to the yard</button>
   </dialog>
   <dialog id="end">
-    <h2>Shift complete!</h2>
+    <h2 id="verdict" tabindex="-1" autofocus></h2>
+    <svg id="dial" viewBox="0 0 240 130" aria-hidden="true">
+      <path d="M8 118a112 112 0 0 1 224 0z" fill="#181329" stroke="#b08a6d" stroke-width="8"/>
+      <path d="M25 112a95 95 0 0 1 190 0" fill="none" stroke="#ffcc51" stroke-width="16" stroke-dasharray="6 7"/>
+      <path d="M187 45a95 95 0 0 1 28 67" fill="none" stroke="#61efd1" stroke-width="16" stroke-dasharray="6 7"/>
+      <text x="120" y="66" font-size="15" text-anchor="middle">GOALS</text>
+      <path id="needle" d="M113 112L120 16L127 112Z" fill="#ff89a8"/>
+      <circle cx="120" cy="112" r="13" fill="#ffcc51" stroke="#181329" stroke-width="5"/>
+    </svg>
+    <div id="award"></div>
     <p id="result"></p>
-    <button id="again">Play again</button>
+    <button id="next"></button>
+    <button id="again">Retry shift</button>
+    <button id="browse">Shift map</button>
   </dialog>
   <script>
     "use strict";
@@ -487,12 +633,46 @@
       gold = "#ffcc51",
       mint = "#61efd1",
       tau = Math.PI * 2;
-    const sockets = [
-      [232, 272],
-      [396, 272],
-      [314, 414],
-      [560, 272],
+    const districts = [
+      { name: "Brass Harbor", sky: "#bc6482", base: "#392855", light: "#ffbf70" },
+      { name: "Ember Works", sky: "#a63846", base: "#361938", light: "#ff8458" },
+      { name: "Lunar Relay", sky: "#304485", base: "#171736", light: "#65dcff" },
     ];
+    // The first three axles form a potential jam; the fourth is a safe spur.
+    const levels = [
+      { name: "First Bell", goals: 1, par: 4, drops: 6, x: 232, y: 272 },
+      { name: "Port Side", goals: 1, par: 6, drops: 6, x: 197, y: 291, mirror: true, pin: 92 },
+      { name: "Sea Breeze", goals: 2, par: 7, drops: 8, x: 184, y: 262, wind: 290 },
+      { name: "Drawbridge", goals: 2, par: 9, drops: 8, x: 221, y: 298, gate: 108, pin: 544 },
+      { name: "Hot Rivets", goals: 2, par: 10, drops: 8, x: 167, y: 277, fire: 122 },
+      { name: "Piston Row", goals: 2, par: 12, drops: 9, x: 223, y: 252, mirror: true, pin: 339, travel: 180 },
+      { name: "Blast Pipe", goals: 3, par: 14, drops: 10, x: 190, y: 295, fire: 538, wind: -370 },
+      { name: "Smelter", goals: 3, par: 16, drops: 10, x: 213, y: 266, fire: 168, gate: 130, pin: 505, travel: 61 },
+      { name: "Moon Hopper", goals: 3, par: 17, drops: 10, x: 160, y: 287, mirror: true, gravity: 410, gate: 145 },
+      { name: "Ion Drift", goals: 3, par: 18, drops: 10, x: 215, y: 256, gravity: 480, wind: 410, pin: 320, travel: 210 },
+      { name: "Star Forge", goals: 4, par: 21, drops: 12, x: 182, y: 300, mirror: true, gravity: 550, gate: 158, fire: 466 },
+      { name: "Last Orbit", goals: 4, par: 24, drops: 12, x: 220, y: 276, gravity: 510, wind: -340, gate: 170, fire: 146, pin: 465, travel: 104 },
+    ];
+    const saveKey = "crankyard-tour-1";
+    const records = levels.map(() => ({ best: 0, stars: 0 }));
+    let stage = 0, level, district, sockets, goals, bolts, energy, focus, clock, token;
+    let temporary = false;
+    let kit, protectedEgg, stamps, preview, flywheel, spin;
+    function refreshTools() {
+      $("kit").options[1].disabled = medals() < 3;
+      $("kit").options[2].disabled = medals() < 8;
+    }
+    const unlocked = () => {
+      const next = records.findIndex(r => !r.stars);
+      return next < 0 ? levels.length - 1 : next;
+    };
+    const medals = () => records.reduce((sum, r) => sum + r.stars, 0);
+    const gateX = () => 340 + (level.gate || 0) * Math.sin(clock * 1.55);
+    const gateHalf = () => level.gate ? 114 : 151;
+    const pinX = () => level.pin + (level.travel || 0) * Math.sin(clock * 2);
+    const breeze = () => level.wind * Math.cos(clock * 1.7);
+    const hot = () => clock % 2.4 < 1.4;
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const dist = (x, y) => Math.hypot(x, y),
       clamp = (v, l, h) => Math.min(h, Math.max(l, v));
     let gears,
@@ -515,9 +695,37 @@
     let audio,
       muted = false,
       best = 0;
-    try {
-      best = Number(localStorage.getItem("crankyard-best")) || 0;
-    } catch {}
+    function mergeProgress() {
+      let saved;
+      try {
+        saved = JSON.parse(localStorage.getItem(saveKey) || "null");
+      } catch {
+        temporary = true;
+        return null;
+      }
+      records.forEach((r, i) => {
+        const item = saved?.records?.[i];
+        if (Number.isSafeInteger(item?.best)) r.best = Math.max(r.best, item.best);
+        if ([1,2,3].includes(item?.stars)) r.stars = Math.max(r.stars, item.stars);
+      });
+      return saved;
+    }
+    {
+      const saved = mergeProgress();
+      muted = saved?.muted === true;
+      refreshTools();
+      const chosen = Array.from($("kit").options).find(o => o.value === saved?.kit && !o.disabled);
+      if (chosen) $("kit").value = chosen.value;
+      stage = unlocked();
+    }
+    function save() {
+      try {
+        mergeProgress();
+        best = records[stage].best;
+        localStorage.setItem(saveKey, JSON.stringify({ records, muted, kit: $("kit").value }));
+        temporary = false;
+      } catch { temporary = true; }
+    }
     function unlock() {
       if (!window.AudioContext || muted) return;
       audio ??= new AudioContext();
@@ -542,8 +750,12 @@
       $("hint").textContent = msg;
     }
     function hud() {
-      $("round").textContent = round + " / 12";
+      $("round").textContent = round + " / " + level.drops;
+      $("mission").textContent = "Goals " + goals + "/" + level.goals + " · Bolts " + bolts + "/2 · Par " + level.par;
+      $("focus").disabled = !energy || !!focus || !started || !bug;
+      $("focus").textContent = focus ? "FOCUS ACTIVE" : "FOCUS ×" + energy;
       $("score").textContent = bank;
+      $("risk").textContent = protectedEgg ? "SHIELDED" : "AT RISK";
       $("best").textContent = best;
       $("combo").textContent = "×" + Math.max(1, combo);
       $("collect").textContent = "BANK +" + prize;
@@ -551,7 +763,7 @@
       $("crack").setAttribute("stroke", prize ? "#fffde0" : ink);
       $("shell").style.filter = prize ? "drop-shadow(0 0 8px #ffca54)" : "none";
       $("dots").innerHTML = Array.from(
-        { length: 12 },
+        { length: level.drops },
         (_, i) =>
           '<i style="background:' +
           (i < round - 1 ? mint : i === round - 1 ? gold : "") +
@@ -559,14 +771,22 @@
       ).join("");
     }
     function spawn() {
-      const heavy = round % 3 === 0;
+      const boss = (stage + 1) % 4 === 0 && round === level.drops;
+      const heavy = boss || round % (stage >= 7 ? 2 : 3) === 0;
+      const axle = position(gears[[0,1,0,2,1,2][(round-1)%6]])[0];
+      token = { x: [265,412,340,207,476][(round-1)%5], y: 103 };
       bug = {
-        x: [175, 461, 240, 570, 130, 360][(round - 1) % 6],
+        x: clamp(axle + (round % 2 ? -57 : 44), 70, 610),
         y: 116,
         vx: 0,
         vy: 0,
         r: heavy ? 30 : 24,
         heavy,
+        boss,
+        shield: boss,
+        strikes: 0,
+        winds: 0,
+        hitCooldown: 0,
         hits: new Set(),
         mass: heavy ? 2.6 : 1,
         spin: 0,
@@ -577,7 +797,27 @@
       delay = 0;
       hud();
     }
-    function reset() {
+    function reset(index = stage) {
+      stage = index;
+      level = levels[stage];
+      district = districts[Math.floor(stage / 4)];
+      const { x, y } = level;
+      sockets = [[x,y], [x+164,y], [x+82,y+142], [x+328,y]];
+      if (level.mirror) sockets = sockets.map(([u,v]) => [680-u,v]);
+      goals = bolts = focus = clock = 0;
+      kit = $("kit").value;
+      protectedEgg = kit === "safe";
+      preview = null;
+      flywheel = spin = 0;
+      stamps = 0;
+      $("stamps").replaceChildren();
+      $("stamps").setAttribute("aria-label", "No banked eggs");
+      energy = kit === "clock" ? 2 : 1;
+      best = records[stage].best;
+      $("tour").textContent = "MAP · " + (stage + 1) + "/12";
+      $("location").textContent = district.name + " / " + level.name;
+      $("sound").classList.toggle("off", muted);
+      document.body.style.setProperty("--sky", district.sky);
       gears = [pink, gold, mint].map((color, i) => ({
         color,
         slot: [0, 1, 3][i],
@@ -601,16 +841,38 @@
       bank = combo = prize = jam = delay = freeze = shake = selected = 0;
       started = finished = false;
       spawn();
-      say("Tap a gold key or scrub it sideways to wind up!");
+      say(brief());
+    }
+    function brief() {
+      const tips = [];
+      if (level.gate) tips.push("Moving goal");
+      if (level.wind) tips.push("Crosswind");
+      if (level.pin) tips.push("Blue spring");
+      if (level.fire) tips.push("Red burns eggs");
+      if (level.gravity) tips.push("Low gravity");
+      return tips.join(" · ") || "Wind a gold key. Punch into the mint goal!";
+    }
+    function useFocus() {
+      if (!energy || focus || !started || !bug) return;
+      energy--;
+      focus = 1.1;
+      tone(840, .28, 230);
+      say("Slow time! Steer toward the goal with a punch.");
+      hud();
     }
     function collect() {
       if (!prize) return;
       bank += prize;
+      const stamp = document.createElement("span");
+      stamp.textContent = "✓";
+      stamp.title = "+" + prize;
+      $("stamps").append(stamp);
+      $("stamps").setAttribute("aria-label", ++stamps + " banked eggs");
       combo = prize = 0;
       hud();
       tone(430, 0.35, 1520);
       say("Banked! Jam losses can’t touch your stash.");
-      $("shell").animate(
+      if (!calm) $("shell").animate(
         [
           { transform: "translateY(0)" },
           { transform: "translateY(-10px)" },
@@ -622,13 +884,24 @@
     function finish() {
       finished = true;
       collect();
-      best = Math.max(best, bank);
-      try {
-        localStorage.setItem("crankyard-best", best);
-      } catch {}
+      const cleared = goals >= level.goals;
+      const stars = cleared ? 1 + Number(bolts >= 2) + Number(bank >= level.par) : 0;
+      const record = records[stage];
+      record.stars = Math.max(record.stars, stars);
+      best = record.best = Math.max(record.best, bank);
+      save();
       hud();
+      const lastStage = stage === levels.length - 1;
+      $("verdict").textContent = !cleared ? "Shift missed" : lastStage ? "Tour complete!" : "Shift cleared!";
+      $("award").textContent = "★".repeat(stars) + "☆".repeat(3-stars);
+      $("needle").style.setProperty("--reading", (Math.min(1, goals / level.goals) * 170 - 85) + "deg");
       $("result").textContent =
-        bank + " points banked · Best " + best + " · Final egg included.";
+        level.name + " · " + goals + "/" + level.goals + " goals · " + bolts + "/2 bolts · " +
+        bank + "/" + level.par + " points. Best: " + best + ". Tour: " + medals() + "/36 ★" +
+        (temporary ? " · Session only" : "");
+      $("next").hidden = !cleared || lastStage;
+      $("next").textContent = "Next: " + levels[stage+1]?.name;
+      tone(cleared ? 330 : 210, .55, cleared ? 1320 : 65);
       $("end").showModal();
     }
     const position = (g) => sockets[g.slot];
@@ -653,8 +926,10 @@
     function drive(g, speed) {
       for (const [h, sign] of train(g).signs) h.speed = speed * sign;
     }
+    const emptySlot = () => sockets.findIndex((_, i) => !gears.some((h) => h.slot === i));
     function move(g) {
-      g.slot = sockets.findIndex((_, i) => !gears.some((h) => h.slot === i));
+      preview = null;
+      g.slot = emptySlot();
       const { signs, locked } = train(g);
       // Project pre-mesh momentum onto the new train's single degree of freedom.
       let momentum = 0, mass = 0;
@@ -668,7 +943,10 @@
       if (!locked) {
         jam = 0;
         say("Axle snapped in. Neighbors reverse direction.");
-      } else say("JAM! Drag a face to the empty axle!");
+      } else {
+        jam = Number.EPSILON;
+        say("JAM! Move a gear or tap the marked axle.");
+      }
     }
     function clutch(g) {
       g.free = !g.free;
@@ -689,16 +967,22 @@
     function wind(g, amount) {
       if (g.free) clutch(g);
       if (train(g).locked) return;
+      if (bug) bug.winds++;
       drive(g, clamp(g.speed * 0.24 + amount, -1000, 1000));
-      started = true;
+      spin = g.speed / 100;
+      if (!started) {
+        started = true;
+        hud();
+      }
       tone(120, 0.16, 570);
       const [x, y] = keyPos(g);
       burst(x, y, gold);
       g.kick = 0.16;
-      say("Tap a pink bumper to spring a falling beetle back up!");
+      if (bug?.shield) say("Crown! Two punches break the shield.");
+      else if (bug) say(bug.winds <= 2 ? "Precision +2: score within two winds!" : "Tap a pink bumper to save a falling beetle.");
     }
     function burst(x, y, color, msg) {
-      for (let i = 0; i < 17; i++)
+      for (let i = 0; i < (calm ? 0 : 17); i++)
         particles.push({
           x,
           y,
@@ -718,14 +1002,25 @@
           msg,
         });
     }
+    function loseEgg() {
+      if (prize && protectedEgg) {
+        protectedEgg = false;
+        burst(340, 176, mint, "SAFE!");
+        return;
+      }
+      prize = combo = 0;
+    }
     function resolve(goal) {
+      focus = 0;
       if (goal) {
+        goals += bug.boss ? 2 : 1;
         goalFlash = 0.8;
         combo++;
-        const points = combo * (bug.heavy ? 2 : 1) * Math.max(1, bug.hits.size);
+        const points = combo * (bug.heavy ? 2 : 1) * Math.max(1, bug.hits.size) +
+          (bug.winds <= 2 ? 2 : 0);
         prize += points;
         tone(550, 0.32, 1550);
-        burst(340, 116, mint, "+" + points + " GOAL!");
+        burst(gateX(), 116, mint, "+" + points + (bug.boss ? " DOUBLE!" : " GOAL!"));
         say("Pull the string to bank, or risk the egg!");
       } else {
         tone(160, 0.2, 55);
@@ -741,14 +1036,15 @@
     }
     const bumpers = [86, 594].map(x => ({ x, y: 472, flash: 0 }));
     let spring = 0, padSpeed = 0;
+    const recharge = () => kit === "spring" ? .72 : 1.25;
     function bump() {
       if (spring || !started || !bug) return;
-      spring = 1.25;
+      spring = recharge();
       tone(155, 0.12, 620);
     }
     function updatePads(dt) {
       spring = Math.max(0, spring - dt);
-      const age = 1.25 - spring;
+      const age = recharge() - spring;
       const y = 472 - 54 * Math.min(age / 0.085, clamp((0.42 - age) / 0.335, 0, 1));
       padSpeed = (y - bumpers[0].y) / dt;
       for (const pad of bumpers) {
@@ -818,7 +1114,20 @@
         burst(x, y, pink, "STALL!");
         say("Heavy! Wind the big gear or catch a counter.");
       }
+      const relay = bug.hits.size && !bug.hits.has(g);
       bug.hits.add(g);
+      if (relay || !bug.hitCooldown) {
+        bug.hitCooldown = .12;
+        bug.strikes++;
+        if (bug.shield && bug.strikes >= 2) {
+          bug.shield = false;
+          burst(bug.x, bug.y, gold, "SHIELD DOWN!");
+        }
+      }
+      if (g.counter || relay) {
+        energy = Math.min(3, energy + 1);
+        hud();
+      }
       g.kick = 0.32;
       shake = Math.min(9, impulse / 115);
       freeze = g.counter ? 0.05 : 0.025;
@@ -827,7 +1136,14 @@
       g.counter = 0;
     }
     function step(dt) {
+      if (focus) {
+        dt *= .42;
+        focus = Math.max(0, focus - dt);
+        if (!focus) hud();
+      }
       time += dt;
+      flywheel += spin * dt;
+      spin *= Math.exp(-dt * 4);
       goalFlash = Math.max(0, goalFlash - dt);
       updatePads(dt);
       if (freeze > 0) {
@@ -860,7 +1176,8 @@
             g.speed = g.charge = g.stall = g.counter = 0;
             g.kick = 0.4;
           }
-          prize = combo = jam = 0;
+          jam = 0;
+          loseEgg();
           shake = 15;
           tone(360, 0.45, 35);
           burst(340, 300, pink, "JAM POP!");
@@ -880,18 +1197,22 @@
       if (!bug) {
         delay -= dt;
         if (delay <= 0) {
-          if (round === 12) finish();
+          if (round === level.drops) finish();
           else {
             round++;
             spawn();
-            if (bug.heavy) say("Heavy beetle! Use the big pink glove.");
+            if (bug.boss) say("Crown! Two punches break the shield.");
+            else if (bug.heavy) say("Heavy beetle! Use the big pink glove.");
           }
         }
         return;
       }
+      clock += dt;
       bug.age += dt;
+      bug.hitCooldown = Math.max(0, bug.hitCooldown - dt);
       bug.impact = Math.max(0, bug.impact - dt);
-      bug.vy += 750 * dt;
+      bug.vy += (level.gravity || 750) * dt;
+      if (level.wind) bug.vx += breeze() * dt;
       bug.x += bug.vx * dt;
       bug.y += bug.vy * dt;
       bug.angle += bug.spin * dt;
@@ -913,7 +1234,35 @@
             tone(370, 0.14, 740);
           }
         }
-        if (bug.y < edge && bug.x > 189 && bug.x < 491 && bug.hits.size) {
+        if (level.pin) {
+          const speed = (level.travel || 0) * 2 * Math.cos(clock * 2);
+          bug.vx -= speed;
+          const kick = roundContact(pinX(), 108, 18, 1.05, .1);
+          bug.vx += speed;
+          if (kick > 105) {
+            tone(510, .08, 980);
+            burst(pinX(), 108, mint);
+          }
+        }
+        if (bug.hits.size && token && dist(bug.x-token.x, bug.y-token.y) < bug.r+18) {
+          bolts++;
+          prize += 2;
+          energy = Math.min(3, energy + 1);
+          burst(token.x, token.y, gold, "BOLT +2");
+          tone(790, .14, 1580);
+          token = null;
+          hud();
+        }
+        if (level.fire && hot() && !bug.burnt &&
+            dist(bug.x-level.fire, bug.y-108) < bug.r+19) {
+          bug.burnt = true;
+          loseEgg();
+          bug.vy = Math.abs(bug.vy) + 150;
+          burst(level.fire, 108, pink, "SCORCHED!");
+          say("Bank early! The furnace only burns unbanked points.");
+          hud();
+        }
+        if (bug.y < edge && Math.abs(bug.x-gateX()) < gateHalf() && bug.hits.size && !bug.shield) {
           resolve(true);
           return;
         }
@@ -1007,7 +1356,7 @@
       glow(x, y, 78, flash ? "#fff1cecc" : "#ff508d66");
       if (flash) arc(x, y, 34 + (0.35 - flash) * 100, 0, tau, milk, flash * 12);
       circle(x, y, 33, ink, "#120e21", 4);
-      arc(x, y, 31, -tau / 4, tau * (0.75 - spring / 1.25), pink, 5);
+      arc(x, y, 31, -tau / 4, tau * (0.75 - spring / recharge()), pink, 5);
       circle(x, y, 25, enamel(y - 25, 50, color), ink, 3);
       for (const dy of [-6, 5]) line([x - 10, y + dy + 5, x, y + dy - 3, x + 10, y + dy + 5], ink, 5);
     }
@@ -1016,8 +1365,8 @@
         { r, a, color } = g;
       ctx.save();
       ctx.translate(
-        x + (jam ? Math.sin(80 * time) * 3 : 0),
-        y + Math.sin(g.kick * 29) * g.kick * 27,
+        x + (jam && !calm ? Math.sin(80 * time) * 3 : 0),
+        y + (calm ? 0 : Math.sin(g.kick * 29) * g.kick * 27),
       );
       if (g.free) ctx.globalAlpha = 0.65;
       const teeth = r === 70 ? 14 : 18;
@@ -1066,7 +1415,7 @@
       }
       fill(null, color + "44", 4);
       ctx.restore();
-      const jitter = g.kick * 15;
+      const jitter = calm ? 0 : g.kick * 15;
       for (const side of [-1, 1]) {
         const ex = side * r * 0.24,
           ey = -0.12 * r + Math.sin(42 * time + side) * jitter;
@@ -1123,7 +1472,15 @@
         ctx.shadowColor = color;
         ctx.shadowBlur = 22;
       }
-      if (drag?.g === g && drag.type === "wind") ctx.rotate(drag.dx * 0.015);
+      if (drag?.g === g && drag.type === "wind") {
+        const tooth = Math.trunc(drag.dx / 13);
+        circle(0,0,37,ink,gold,3);
+        ctx.rotate(tooth * tau / 16);
+        for (let i = 0; i < 16; i++) {
+          ctx.rotate(tau / 16);
+          line([0,29,0,34],milk,3);
+        }
+      }
       box(-9, -28, 18, 39, 5, color, ink);
       for (const side of [-1, 1]) {
         circle(side * 16, 2, 17, color, ink);
@@ -1165,19 +1522,126 @@
         circle(side * 7, -6, 3, ink);
       }
       if (heavy) box(-23, -24, 46, 12, 4, "#8b8da4", ink);
+      if (bug.boss) {
+        line([-15,-23,-19,-37,-8,-30,0,-42,8,-30,19,-37,15,-23,-15,-23],ink,9);
+        line([-15,-23,-19,-37,-8,-30,0,-42,8,-30,19,-37,15,-23,-15,-23],gold,5);
+        if (bug.shield) circle(0,0,35,"#69e8ff40",mint,4);
+      }
       ctx.restore();
     }
+    function skyline() {
+      const t = calm ? 0 : time;
+      const { sky, base, light } = district;
+      const dusk = ctx.createLinearGradient(0, 20, 0, 544);
+      dusk.addColorStop(0, sky);
+      dusk.addColorStop(.36, stage < 8 ? light : "#6459a3");
+      dusk.addColorStop(.78, base);
+      box(21, 21, 638, 528, 22, dusk, light, 4);
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(24, 24, 632, 522, 20);
+      ctx.clip();
+      if (stage < 8) {
+        glow(519, 154, 161, "#fff4b9ab");
+        circle(519, 154, 63, "#ffdda0");
+        for (let y = 164; y < 221; y += 12)
+          line([450, y, 590, y], light, (y-150)/8);
+        for (let i = 0; i < 12; i++) {
+          const x = (i * 131 + t * 9) % 850 - 150;
+          box(x, 72 + (i*31)%112, 40 + (i*43)%92, 6, 3, "#fff2c23b");
+        }
+        for (let i = 0; i < 26; i++) {
+          const h = 60 + (i*61)%100;
+          box(i*27, 315-h, 31, h, 0, sky + "c2");
+          for (let j = 0; j < 4; j++)
+            box(i*27+7, 325-h+j*10, 12, 4, 0, "#ffcc7455");
+        }
+        if (stage < 4) {
+          for (const side of [1,-1]) {
+            ctx.save();
+            ctx.translate(side === 1 ? 95 : 587, side === 1 ? 160 : 190);
+            ctx.scale(side, 1);
+            line([-22,130,0,0,22,130,-22,130], base, 11);
+            line([-46,0,132,-50,-46,-17,-46,0,132,-50], base, 6);
+            line([0,0,0,-55,85,-40], base, 4);
+            line([116,-45,116,14], base, 3);
+            box(92,14,48,30,2,base);
+            ctx.restore();
+          }
+          box(20, 288, 650, 270, 0, base);
+          for (let i = 0; i < 80; i++)
+            box((i*73+t*16)%720-45, 292+(i*19)%250, 15+i%45, 3, 2, "#ef98a43b");
+        } else {
+          for (let i = 0; i < 6; i++) {
+            const x = 53 + i*116, y = 108 + (47*i)%91;
+            for (let j = 0; j < 5; j++) {
+              const rise = (j*23 + t*33)%115;
+              circle(x+rise*.55,y-rise,12+rise*.17,"#56264259");
+            }
+            box(x-14,y,28,255,4,base);
+            for (let j = 0; j < 3; j++) box(x-18,y+j*17,36,8,2,sky);
+          }
+          box(20, 309, 650, 260, 0, base);
+          for (let i = 0; i < 60; i++)
+            circle(34+(i*83)%610, 550-(i*39+t*53)%240, i%3+1, light);
+        }
+      } else {
+        for (let i = 0; i < 110; i++)
+          circle(30+(i*101)%622, 30+(i*71)%480, 1.4+.75*Math.sin(i+t*3), milk);
+        ctx.translate(501, 181);
+        ctx.rotate(-.33);
+        glow(0,0,174,"#70beff88");
+        circle(0,0,84,"#be9bee");
+        circle(17,13,65,"#705bb6");
+        ctx.beginPath();
+        ctx.ellipse(0,0,146,22,0,0,Math.PI);
+        fill(null, light, 13);
+        ctx.rotate(.33);
+        circle(-210,690,515,base,light,7);
+      }
+      ctx.restore();
+    }
+    function gadgets() {
+      if (level.wind) {
+        const direction = Math.sign(breeze());
+        for (let i = 0; i < 4; i++) {
+          const x = 304+i*24, y = 474;
+          line([x-9*direction,y-10,x,y,x-9*direction,y+10], ink, 10);
+          line([x-9*direction,y-10,x,y,x-9*direction,y+10], milk, 5);
+        }
+      }
+      if (level.fire) {
+        const x = level.fire;
+        circle(x,108,23,ink,hot() ? "#fe4b42" : "#9891b4",5);
+        if (hot()) glow(x,108,51,"#ff3600ee");
+        label("!",x,110,29,milk);
+        arc(x,108,30,-tau/4,-tau/4+tau*(clock%2.4)/2.4,pink,4);
+      }
+      if (level.pin) {
+        const x = pinX();
+        if (level.travel) line([level.pin-level.travel,108,level.pin+level.travel,108],ink,6);
+        circle(x,108,19,"#46cfff",ink,4);
+        circle(x,108,11,"#3442a4",milk,3);
+      }
+      if (token && bug) {
+        const { x, y } = token;
+        glow(x,y,46,"#fff888b0");
+        circle(x,y,18,gold,ink,4);
+        line([x+4,y-11,x-5,y+1,x+5,y-1,x-4,y+11],ink,5);
+      }
+      if (focus) {
+        box(15,15,650,540,24,null,"#9bffff",9);
+        box(210,527,260*focus/1.1,9,4,mint);
+      }
+    }
     function field() {
-      box(-20, -20, 720, 610, 0, "#664975");
+      box(-20, -20, 720, 610, 0, district.base);
       box(10, 10, 660, 550, 28, "#322542", ink, 5);
-      const felt = ctx.createRadialGradient(340, 255, 60, 340, 255, 400);
-      felt.addColorStop(0, "#614071");
-      felt.addColorStop(1, "#241a3d");
-      box(21, 21, 638, 528, 22, felt, "#806089", 5);
-      for (const [x, y, radius] of [[94, 206, 66], [494, 431, 80], [356, 108, 54]]) {
+      skyline();
+      for (const [x, y, radius] of [[94, 386, 66], [494, 431, 80]]) {
         ctx.save();
         ctx.translate(x, y);
-        ctx.rotate(time * 0.19 * (x === 494 ? 1 : -1));
+        if (!calm) ctx.rotate((time * 0.19 + flywheel) * (x === 494 ? 1 : -1));
         circle(0, 0, radius, null, "#1f173661", 14);
         for (let i = 0; i < 18; i++) {
           ctx.rotate(tau / 18);
@@ -1186,8 +1650,6 @@
         }
         ctx.restore();
       }
-      for (let x = 40; x < 660; x += 25)
-        for (let y = 40; y < 545; y += 25) circle(x, y, 1.55, "#725379");
       for (const [x, y] of [
         [48, 46],
         [632, 46],
@@ -1201,13 +1663,10 @@
         ctx.save();
         ctx.translate(340, 0);
         ctx.scale(side, 1);
-        for (const y of [71, 445]) {
-          const pts =
-            y === 71
-              ? [290, 143, 226, 79, 188, 79]
-              : [290, 430, 224, 496, 151, 496];
+        {
+          const pts = [290, 430, 224, 496, 151, 496];
           line(pts, ink, 28);
-          line(pts, y === 71 ? mint : pink, 17);
+          line(pts, pink, 17);
           line(pts, "#ffffff70", 5);
           for (const i of [0, 4]) circle(pts[i], pts[i + 1], 11, milk, ink, 4);
         }
@@ -1216,21 +1675,23 @@
             307,
             185 + i * 40,
             6,
-            (i + Math.floor(time * 4)) % 3 ? gold : "#996086",
+            (i + (calm ? 0 : Math.floor(time * 4))) % 3 ? gold : "#996086",
             ink,
             2,
           );
         ctx.restore();
       }
-      glow(340, 44, 212, goalFlash ? "#61efd1be" : "#56e9e639");
-      if (goalFlash) box(180, 7, 320, 65, 18, mint);
-      box(185, 12, 310, 55, 15, ink, mint, 5);
-      for (let i = 0; i < 5; i++)
+      const center = gateX(), half = gateHalf();
+      glow(center, 44, 212, goalFlash ? "#61efd1be" : "#56e9e639");
+      if (goalFlash) box(center-half-5, 7, 2*half+10, 65, 18, mint);
+      box(center-half, 12, 2*half, 55, 15, ink, mint, 5);
+      for (let i = 0; i < (level.gate ? 2 : 5); i++)
         for (const side of [-1, 1]) {
-          const x = 340 + side * (79 + i * 16);
+          const x = center + side * (74 + i * 16);
           line([x - 5, 45, x, 34, x + 5, 45], mint, 4);
         }
-      label(goalFlash ? "SCORE" : "GOAL", 340, 42, 33, goalFlash ? milk : mint);
+      label(goalFlash ? "SCORE" : "GOAL", center, 42, 33, goalFlash ? milk : mint);
+      gadgets();
       bumpers.forEach(drawPad);
       for (const [x, y] of [
         [83, 182],
@@ -1240,7 +1701,7 @@
         [274, 101],
         [602, 398],
       ])
-        star(x, y, 8 + 3 * Math.sin(time * 4 + x), "#bc95ca");
+        star(x, y, calm ? 8 : 8 + 3 * Math.sin(time * 4 + x), "#bc95ca");
       for (let i = 0; i < 4; i++)
         for (let j = 0; j < i; j++) {
           const [x, y] = sockets[i],
@@ -1268,10 +1729,41 @@
         line([x, y - 7, x, y + 7], mint, 4);
       }
     }
+    function wearMarks() {
+      const [x,y] = sockets[2];
+      for (let i = 0; i < 3; i++) {
+        const offset = i * 7;
+        line([x-31+offset,y-88-offset/2,x+31-offset,y-88-offset/2,
+          x,y-42-offset*2,x-31+offset,y-88-offset/2], "#ffe3a57a", 3);
+      }
+    }
+    function jamGuide() {
+      const risky = preview || (drag?.type === "move" && drag.g.slot === 3);
+      if (!jam && !risky) return;
+      const triangle = [...sockets[0], ...sockets[1], ...sockets[2], ...sockets[0]];
+      const color = jam ? pink : gold;
+      line(triangle, ink, 11);
+      ctx.setLineDash(jam ? [] : [12,8]);
+      line(triangle, color, 6);
+      ctx.setLineDash([]);
+      if (!jam) {
+        label(preview ? "JAM RISK · M TO CONFIRM" : "JAM RISK · DROP TO LOCK",
+          340, 104, 26, gold, 8);
+        return;
+      }
+      const [x,y] = sockets[3];
+      circle(x,y,57,ink,mint,6);
+      label("TAP",x,y-10,24,mint);
+      label("HERE",x,y+15,22,mint);
+      box(136,75,408,66,14,ink);
+      label("JAM! MOVE A GEAR · " + (2.8 * (1-jam)).toFixed(1) + "s",340,100,24,pink);
+      box(160,121,360*(1-jam),9,4,pink);
+    }
     function draw() {
       ctx.save();
-      ctx.translate(Math.sin(time * 123) * shake, Math.cos(time * 85) * shake);
+      if (!calm) ctx.translate(Math.sin(time * 123) * shake, Math.cos(time * 85) * shake);
       field();
+      wearMarks();
       for (const g of gears) {
         const [x, y] = position(g);
         glow(x, y, g.r * 1.65, g.color + (g.charge || g.kick ? "cd" : "50"));
@@ -1288,8 +1780,11 @@
         }
         beetle();
       }
-      if (!started && !drag && !jam && gears[0].slot === 0) {
-        const bounce = Math.sin(time * 5) * 4;
+      if (!started && !drag && !jam && !preview && gears[0].slot === 0) {
+        const bounce = calm ? 0 : Math.sin(time * 5) * 4;
+        const [kx,ky] = keyPos(gears[0]);
+        ctx.save();
+        ctx.translate(kx-232,ky-376);
         box(130, 423 + bounce, 165, 48, 16, gold, ink, 5);
         label("WIND ME!", 212, 449 + bounce, 25, ink);
         line([186, 424 + bounce, 207, 405 + bounce, 203, 416 + bounce], ink, 9);
@@ -1298,10 +1793,7 @@
           gold,
           5,
         );
-      }
-      if (jam) {
-        arc(340, 282, 207, -tau / 4, -tau / 4 + tau * jam, "#ff5363", 10);
-        label("JAM! MOVE A GEAR", 340, 108, 28, pink, 8);
+        ctx.restore();
       }
       if (drag) {
         const { x, y, g, type, dx } = drag;
@@ -1312,6 +1804,9 @@
         if (type === "wind") {
           const [cx, cy] = position(g);
           const power = Math.abs(windPower(dx)) / 1000;
+          box(202,75,276,38,12,ink);
+          for (let i=0; i<12; i++)
+            box(213+i*22,84,17,20,3,i < Math.round(power*12) ? gold : "#514062");
           const angle = g.a + (dx < -6 ? -1 : 1) * power * 2;
           arc(cx, cy, g.r + 29, Math.min(g.a, angle), Math.max(g.a, angle), gold, 5);
           circle(cx + Math.cos(angle) * (g.r + 29), cy + Math.sin(angle) * (g.r + 29), 9, milk, ink, 3);
@@ -1325,6 +1820,7 @@
           );
         }
       }
+      jamGuide();
       for (const p of particles) {
         ctx.globalAlpha = Math.min(1, p.life * 4);
         if (p.msg) label(p.msg, p.x, p.y, 32, p.color, 8);
@@ -1349,8 +1845,13 @@
     }
     canvas.onpointerdown = (e) => {
       if (drag || finished) return;
+      preview = null;
       unlock();
       const [x, y] = point(e);
+      if (jam && dist(x-sockets[3][0], y-sockets[3][1]) <= 60) {
+        move(gears[selected]);
+        return;
+      }
       if (bumpers.some(p => dist(p.x - x, p.y - y) < 42)) {
         bump();
         return;
@@ -1378,9 +1879,9 @@
       if (drag.type === "tap" && dist(dx, y - drag.y0) > 12) drag.type = "move";
       if (
         drag.type === "wind" &&
-        Math.floor(dx / 13) !== Math.floor(drag.dx / 13)
+        Math.trunc(dx / 13) !== Math.trunc(drag.dx / 13)
       )
-        tone(380 + Math.min(600, Math.abs(dx) * 4), 0.045);
+        tone(340 + Math.min(720, Math.abs(dx) * 7), 0.045, 180, "square");
       Object.assign(drag, { x, y, dx });
     };
     function windPower(dx) {
@@ -1394,7 +1895,7 @@
       if (type === "wind") wind(g, windPower(dx));
       if (type === "move") {
         const [x, y] = point(e);
-        const [u, v] = sockets.find((_, i) => !gears.some((h) => h.slot === i));
+        const [u, v] = sockets[emptySlot()];
         if (dist(x - u, y - v) < 95) move(g);
       }
     };
@@ -1410,8 +1911,48 @@
       $("egg").setPointerCapture(e.pointerId);
     };
     $("egg").onpointerup = collect;
+    $("focus").onclick = useFocus;
+    $("kit").onchange = save;
+    $("browse").onclick = $("tour").onclick = () => {
+      drag = null;
+      refreshTools();
+      $("end").close();
+      $("route").replaceChildren();
+      $("summary").textContent = medals() + "/36 ★ · " + level.name + " · Target " +
+        level.par + " points" + (temporary ? " · Session only" : "");
+      levels.forEach((shift, i) => {
+        if (!(i % 4)) {
+          const heading = document.createElement("h3");
+          const area = districts[i / 4];
+          heading.textContent = area.name;
+          heading.style.color = area.light;
+          $("route").append(heading);
+        }
+        const button = document.createElement("button");
+        const rating = document.createElement("small");
+        const { stars } = records[i];
+        button.disabled = i > unlocked();
+        button.textContent = (i + 1) + " · " + shift.name;
+        rating.textContent = button.disabled ? "Locked" : "★".repeat(stars) + "☆".repeat(3-stars);
+        button.append(rating);
+        if (stage === i) button.setAttribute("aria-current", "step");
+        button.onclick = () => {
+          reset(i);
+          $("map").close();
+        };
+        $("route").append(button);
+      });
+      $("map").showModal();
+    };
+    $("back").onclick = () => $("map").close();
+    $("map").onclose = () => { if (finished) $("end").showModal(); };
+    $("next").onclick = () => {
+      $("end").close();
+      reset(stage + 1);
+    };
     $("sound").onclick = () => {
       muted = !muted;
+      save();
       $("sound").classList.toggle("off", muted);
       unlock();
       tone(600);
@@ -1430,7 +1971,7 @@
       if (e.detail) e.target.closest("button")?.blur();
     });
     window.onkeydown = (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || $("manual").open || finished)
+      if (e.ctrlKey || e.metaKey || e.altKey || $("manual").open || $("map").open || finished || window.frameElement?.inert)
         return;
       const k = e.key.toLowerCase(),
         g = gears[selected];
@@ -1438,19 +1979,25 @@
       if (k === " " || k.startsWith("arrow")) e.preventDefault();
       if (e.repeat || drag) return;
       unlock();
+      if (k !== "m") preview = null;
       if (["1", "2", "3"].includes(k)) selected = Number(k) - 1;
       if (k === " " || k === "arrowright" || k === "arrowleft")
         wind(g, k === "arrowleft" ? -830 : 830);
       if (k === "c") clutch(g);
-      if (k === "m") move(g);
+      if (k === "m") {
+        if (g.slot === 3 && preview !== g) preview = g;
+        else move(g);
+      }
       if (k === "f") bump();
+      if (k === "s") useFocus();
+      if (k === "p") $("tour").click();
       if (k === "b") collect();
       if (k === "r") reset();
       if (k === "h") $("help").click();
     };
     let last, remainder = 0;
     function frame(now) {
-      if (window.frameElement?.inert || document.hidden || $("manual").open || finished) {
+      if (window.frameElement?.inert || document.hidden || $("manual").open || $("map").open || finished) {
         drag = null;
         last = now;
         requestAnimationFrame(frame);
