@@ -4,6 +4,18 @@ export function vault(scene,k,safe,accent) {
   const {box,disc,steel,graphite,iron,brass,rim,lamp,ring,glow,batch}=k;
   const base=group(scene,safe.x,-safe.y,-15);
   base.scale.x=safe.w/184;
+  // Rail-mounted lockbox with a backplate and hydraulic cable feed.
+  const rack=group(base,0,0,-135);
+  box(rack,graphite,-91,0,0,370,162,112,12);
+  for (const y of [-68,-45,45,68]) {
+    box(rack,steel,-122,y,61,255,12,25,5);
+    for(let x=-211;x<-76;x+=29)box(rack,iron,x,y,70,10,16,28,3);
+  }
+  for (const y of [-19,0,19]){
+    box(rack,brass,-137,y,58,144,11,12,5);
+    box(rack,graphite,-110,y,58,31,16,16,3);
+  }
+  batch(rack);
   box(base,iron,0,0,-100,184,164,192,10);
   box(base,steel,0,0,-10,181,161,18,8);
   box(base,graphite,0,0,0,174,155,8,5);
@@ -56,7 +68,9 @@ export function truck(scene,k,van,floorY) {
   const body=enamel(0xffab2e);
   const frame=group(scene,van.x,-floorY,-16);
   frame.scale.x=van.w/232;
-  shadow(frame,0,1,0,350,188);
+  frame.rotation.y=-.25;
+  shadow(frame,0,3,13,425,240);
+  shadow(frame,0,3,34,351,134);
   const cab=group(frame,0,0,0);
   box(cab,rubber,-2,24,0,221,16,72,5);
   box(cab,body,-14,64,0,191,88,74,12);
@@ -68,6 +82,17 @@ export function truck(scene,k,van,floorY) {
   box(cab,rim,57,68,42,40,2,1);
   box(cab,graphite,83,72,43,12,15,8,3);
   box(cab,graphite,40,57,39,12,3,3,1);
+  box(cab,iron,113,47,0,4,32,58,2);
+  for(let y=0;y<5;y++)box(cab,rim,115,35+y*6,0,2,2,48);
+  for(const s of [-1,1]) {
+    box(cab,white,114,50,s*29,6,9,8,2);
+    box(cab,steel,100,70,s*20,15,2,3,1);
+  }
+  for(let i=0;i<3;i++)box(cab,iron,13+i*6,46,39,3,26,2).rotation.z=-.42;
+  box(cab,rim,62,64,39,64,1,2);
+  box(cab,iron,61,30,39,56,2,2);
+  // Hard strip reflections in the side glass.
+  for(const [x,w] of [[47,3],[55,8]])box(cab,k.steel,x,82,42,w,29,1).rotation.z=-.39;
   box(cab,steel,23,62,38,1,75,2);
   box(cab,body,-16,107,0,169,7,65,3);
   // Cutaway side panel: secured coins sit in front of the recessed cargo bay.
@@ -88,6 +113,7 @@ export function truck(scene,k,van,floorY) {
   const wheels=[];
   for(const x of [-69,74]){
     disc(cab,rubber,x,21,42,24,6);
+    shadow(frame,x,3,50,83,74);
     const hub=group(frame,x,19,51);
     disc(hub,rubber,0,0,0,19,19);
     ring(hub,iron,0,0,10,15,2.2);
@@ -176,13 +202,19 @@ export function payload(scene,k,a,bullion,reverse,F) {
   }
   const halo=glow(scene,0xffa200,a.x,-a.y,0,bullion?108:70);
   return t=>{
-    const z=a.inside?55:6;
+    const z=a.inside?78:6;
+    const projection=(1110-z)/1110;
     model.position.set(a.x,-a.y,z);
+    if(a.inside) {
+      model.position.y+= (a.y - (F+72)*.33)*(1-projection);
+      model.position.x-=10;
+    }
     model.rotation.z=-a.angle;
     model.rotation.y=bullion?0:.48*Math.sin(t*2+a.y*.018);
     occlusion.position.x=a.x;
     occlusion.material.opacity=a.inside?0:Math.max(.05,1-(F-a.y)/220);
-    halo.position.set(a.x,-a.y,z-5);
+    halo.position.copy(model.position);
+    halo.position.z-=5;
     halo.material.opacity=a.inside?.1:.35;
   };
 }

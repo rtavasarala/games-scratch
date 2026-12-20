@@ -103,6 +103,17 @@ export function districtRoom(scene,k,state) {
   // Deposit boxes flank the window. Trusses and service pipes run back to the mezzanine.
   for(const side of [-1,1]){
     const x=W/2+side*(W*.5+143);
+    box(hall,iron,W/2+side*(W*.5+469),-F*.4,-285,702,F+440,84);
+    for(let i=0;i<10;i++){
+      const px=W/2+side*(W*.5+240+i*67);
+      box(hall,graphite,px,-F*.45,-175,54,F+295,211,10);
+      box(hall,steel,px,-F*.45,-64,17,F+295,16,7);
+      for(let y=10;y<F;y+=79){
+        box(hall,iron,px,-y,-53,58,32,32,5);
+        disc(hall,brass,px,-y,-34,9,8,6);
+        box(hall,lamp,px,-y-21,-47,31,4,7);
+      }
+    }
     for(let i=-3;i<=3;i++){
       for(let row=-3;row<Math.ceil(F/48)+4;row++){
         const dx=x+i*70,dy=-row*48;
@@ -150,16 +161,23 @@ export function districtRoom(scene,k,state) {
     box(hall,k.deck,W/2+i*96,-F-8,-j*98,95,13,97);
     if(j===-1)box(hall,steel,W/2+i*96,-F,74,82,2,4);
   }
+  for (const x of [W*.18,W*.82]) {
+    const spill=glow(hall,district.light,x,-F+1,-100,180,710,.42);
+    spill.rotation.x=-Math.PI/2;
+    const light=glow(hall,0xffe5c3,x,-F+1,-70,42,640,.32);
+    light.rotation.x=-Math.PI/2;
+  }
   for(const z of [0,-134,-272]){
     box(hall,rubber,W/2,-F,z,2400,2,16);
     for(let i=-12;i<=12;i++)box(hall,lamp,W/2+i*106,-F+1,z,93,2,3);
   }
-  for(let i=-21;i<=21;i++)box(hall,brass,W/2+i*53,-F+1,113,12,2,40).rotation.y=-.55;
+  for(let i=-21;i<=21;i++)box(hall,brass,W/2+i*53,-F+1,113,10,1,36).rotation.y=-.55;
   for(const b of bumpers) {
     box(hall,graphite,b.x,-b.y,-11,b.w,22,45,6);
     box(hall,lamp,b.x,-b.y+9,12,b.w-10,3,4);
     for(const dx of [-15,0,15])disc(hall,steel,b.x+dx,-b.y-2,13,4,4,6);
   }
+  k.shadow(scene,divider.x,-F+2,0,112,120);
   const gate=group(scene,divider.x,0,0);
   box(gate,steel,0,-116,-10,36,232,43,5);
   box(gate,iron,0,-116,13,29,230,4);
@@ -224,7 +242,7 @@ export function lights(scene,k,{F,W,district,van,job,drone}) {
     glow(rig,col,0,-18,24,248,90);
     const beam=flat(col,{map:shaft,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.23,side:T.DoubleSide});
     mesh(rig,use(new T.CylinderGeometry(35,150,F,40,1,true)),beam,0,-F/2-12,0);
-    const spot=new T.SpotLight(col,1.8*F*F,F*1.8,.46,.76,2);
+    const spot=new T.SpotLight(col,1.25*F*F,F*1.8,.46,.76,2);
     spot.position.set(x,-34,-62);
     scene.add(spot,spot.target);
     cones.push({rig,x,spot,side});

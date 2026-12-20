@@ -30,6 +30,8 @@ export function studio() {
       c.fillRect(i*64,58,46,42);
       c.fillRect(i*64+18,118,10,46);
     }
+    c.fillStyle="#0a1021";
+    c.fillRect(0,145,512,38);
     c.fillStyle="#fff2d5";
     c.fillRect(10,183,270,14);
   });
@@ -72,12 +74,12 @@ export function workshop(scene,accent,assets) {
   }
   function flat(color,params={}){return use(new T.MeshBasicMaterial({color,toneMapped:false,...params}));}
   const brushed=brushedMaps(texture,assets.steel);
-  const steel=pbr(0xe0ecfa,.88,.38,brushed), rim=pbr(0xe4ebf1,.9,.18),
-    graphite=pbr(0x354352,.78,.47,brushed), iron=pbr(0x17222f,.6,.56),
+  const steel=pbr(0xd6e0eb,.87,.31,brushed), rim=pbr(0xe4ebf1,.9,.18),
+    graphite=pbr(0x293443,.79,.53,brushed), iron=pbr(0x17222f,.6,.56),
     rubber=pbr(0x10131a,.03,.84), brass=pbr(0xffaf37,.65,.28),
     gold=pbr(0xffb723,.82,.24,{...brushed,emissive:0x9a5200}), edge=pbr(0xffdc65,.8,.15,{emissive:0x9a6300}),
     glass=pbr(0x143344,.65,.11), lamp=flat(accent), white=flat(0xfff8df), red=flat(0xff293b);
-  const deck = assets.floor ? pbr(0xcaceda,.32,.36,{
+  const deck = assets.floor ? pbr(0x777889,.48,.49,{
     map:texture(512,512,c=>c.drawImage(assets.floor,0,0,512,512)),
     normalMap:brushed.normalMap,roughnessMap:brushed.roughnessMap
   }) : graphite;
@@ -92,7 +94,7 @@ export function workshop(scene,accent,assets) {
     return model;
   }
   function box(p,m,x,y,z,w,h,d,r=0) {
-    const geom=r?shape([w,h,d,r].join("/"),()=>new T.RoundedBoxGeometry(w,h,d,2,r)):shape("box",()=>new T.BoxGeometry());
+    const geom=r?shape([w,h,d,r].join("/"),()=>new T.RoundedBoxGeometry(w,h,d,1,r)):shape("box",()=>new T.BoxGeometry());
     const model=mesh(p,geom,m,x,y,z);
     if(!r) model.scale.set(w,h,d);
     return model;

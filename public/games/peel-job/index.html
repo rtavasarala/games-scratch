@@ -317,7 +317,15 @@
     #receipt .row:last-child { border-top:1px dashed; font-size:18px; }
     #receipt b { color:inherit; }
     #summary { margin:12px 0 6px; }
+    @media (min-aspect-ratio: 3/2) {
+      main { gap: 8px; padding-block: 6px 10px; }
+      h1 { font-size: clamp(28px, 8dvh, 58px); }
+      header { height: 10%; }
+      footer { height: 11%; }
+    }
     @media (max-height:510px) and (min-width:560px) {
+      main { gap: 4px; padding-block: 3px 7px; }
+
       #result[open] {
         display:grid;
         width:min(660px,94vw);
@@ -442,7 +450,7 @@
       bar,
       rules,
       metal, bumpers;
-    let held, target, pointer, moves, clock, remaining, freeze, shake, dust, load, ended, glue, elapsed;
+    let held, target, pointer, moves, clock, remaining, freeze, shake, dust, ended, glue, elapsed;
     let audio,
       muted = false;
     function unlock() {
@@ -469,7 +477,7 @@
     const tags = (o) => rules.filter((r) => r.host === o);
     function resize() {
       const { width: w, height: h } = canvas.getBoundingClientRect(),
-        d = Math.min(devicePixelRatio, 2);
+        d = Math.min(Math.max(devicePixelRatio, w < 900 ? 1.5 : 1), 2);
       canvas.width = w * d;
       canvas.height = h * d;
       if (!ended && (!objects || compact !== w / h < 1)) {
@@ -526,7 +534,7 @@
       $("result").close();
       $("guide").close();
       down = held = target = pointer = glue = null;
-      carry = aim = moves = clock = freeze = shake = load = elapsed = 0;
+      carry = aim = moves = clock = freeze = shake = elapsed = 0;
       job = jobs[level];
       district = districts[Math.floor(level / 5)];
       runTime = 0;
@@ -932,7 +940,6 @@
           const impact = a.m * clamp(a.vy, 50, 380);
           van.lift += impact * .16;
           van.tilt += (a.x - van.x) / van.w * impact * .008;
-          load = 6;
           tone(650 + i * 90, 1150 + i * 100, 0.18, 0.08);
           burst(a.x, a.y, gold);
         }
@@ -1007,11 +1014,11 @@
         if (!r.host) continue;
         const o = r.host,
           j = tags(o).indexOf(r);
-        r.w = compact ? 136 : 118;
+        r.w = compact ? 140 : 122;
         r.h = compact ? 54 : 44;
         r.x = clamp(o.x, r.w / 2 + 20, W - r.w / 2 - 20);
         r.y = o.y - o.h / 2 - 34 - j * (r.h + 5);
-        if (o === safe) r.y = o.y + 44 - j * (r.h + 5);
+        if (o === safe) r.y = o.y + 56 - j * (r.h + 5);
         if (o === walls[0] || o === walls[1]) r.y = F - 48 - j * (r.h + 6);
         if (o === walls[2]) r.y = 40 + j * (r.h + 5);
         if (o === floor)
@@ -1104,15 +1111,13 @@
       for (const r of rules)
         if (r.host && r !== held) {
           const o = r.host;
-          if (o.r || o === divider || o === van) path([o.x, o.y - o.h / 2, r.x, r.y], r.color);
-
+          if (o.r || o === divider || o === van) path([o.x, o.y - o.h / 2, r.x, r.y + (r.y > o.y ? -1 : 1) * r.h/2], r.color);
         }
       if (drag) {
         const {x,y} = drag;
         tether(x,y);
         path([x, y, pointer.x, pointer.y], held.color, 2);
         circle(pointer.x, pointer.y, 10, target ? held.color : ink, paper, 2);
-
       }
       for (const p of dust) {
         c.globalAlpha = Math.min(1, p.t * 5);
@@ -1263,14 +1268,26 @@
       finish(true);
     };
     $("reset").onclick = start;
-    let renderVault, last = performance.now();
+    let renderVault, loadFailed = false, last = performance.now();
+    function intro() {
+      c.fillStyle = "#081c27";
+      c.fillRect(-ox/scale,-oy/scale, W + 2*ox/scale,H + 2*oy/scale);
+      const x=W/2, y=H/2;
+      for(let i=0;i<36;i++){
+        const a=i*Math.PI/18 + (reduced.matches ? 0 : elapsed);
+        path([x+Math.cos(a)*58,y+Math.sin(a)*58,x+Math.cos(a)*67,y+Math.sin(a)*67],i%3 ? "#40636a":mint,4);
+      }
+      circle(x,y,48,"#102f3c",paper,3);
+      label(number(level),x,y,41,gold);
+      label(loadFailed?"WebGPU or WebGL2 required":"Opening "+district.name+"…",x,y+105,23,paper);
+    }
     if (window.document) {
 
       import("./renderer.js").then(module => module.createRenderer(canvas)).then(render => {
         renderVault = render;
       }).catch(error => {
         console.error(error);
-        label("WebGPU or WebGL2 required", W / 2, H / 2, 24, paper);
+        loadFailed = true;
       });
     }
     function frame(now) {
@@ -1285,11 +1302,15 @@
       }
       const dt = Math.min(0.033, (now - last) / 1000);
       last = now;
-      if (renderVault && !ended && !$("guide").open && !$("route").open && !document.hidden) {
+      if (!ended && !$("guide").open && !$("route").open && !document.hidden) {
         elapsed += dt;
+        if (!renderVault) {
+          intro();
+          requestAnimationFrame(frame);
+          return;
+        }
         freeze = Math.max(0, freeze - dt);
         shake *= Math.exp(-18 * dt);
-        load *= Math.exp(-13 * dt);
         if (!freeze) {
           const step = held && moves < 3 ? dt * 0.12 : dt;
           carry += step;
@@ -1318,7 +1339,7 @@
       requestAnimationFrame(frame);
     }
     resize();
-    if (window.document) label("Loading vault…", W / 2, H / 2, 24, paper);
+
     new ResizeObserver(resize).observe(canvas);
     requestAnimationFrame(frame);
   </script>
