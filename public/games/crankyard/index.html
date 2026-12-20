@@ -990,10 +990,17 @@
         );
     }
     function wind(g, amount) {
+      const { signs, locked } = train(g);
+      if (locked) return;
+      for (const h of signs.keys()) {
+        if (h.stall > 0) {
+          say("Wait for the stall to clear, then wind.");
+          return;
+        }
+      }
       if (g.free) clutch(g);
-      if (train(g).locked) return;
       if (bug) bug.winds++;
-      for (const h of train(g).signs.keys()) h.twist = 0;
+      for (const h of signs.keys()) h.twist = 0;
       g.twist = amount / 350;
       spin = amount / 100;
       if (!started) {

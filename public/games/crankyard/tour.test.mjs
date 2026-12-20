@@ -129,6 +129,16 @@ test("winding applies torque over time and meshed shafts follow their tooth rati
     !train(large).signs.has(gears[2])`));
 });
 
+test("a linked stall blocks winding without charging the precision bonus", () => {
+  const play = cabinet();
+  assert.ok(play(`gears[1].stall = .48;
+    wind(gears[0],830);
+    bug.winds === 0 && gears[0].twist === 0`));
+  assert.ok(play(`for (let i=0;i<90;i++) step(1/180);
+    wind(gears[0],830); step(1/180);
+    bug.winds === 1 && gears[0].speed > 0`));
+});
+
 test("an off-center beetle impact transfers momentum to a swinging bell", () => {
   const play = cabinet();
   assert.ok(play(`const b = bells[0], [x,y] = bellCenter(b);
