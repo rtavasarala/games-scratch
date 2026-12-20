@@ -246,14 +246,16 @@
       rope.springs = on ? [spring(), spring()] : [spring()];
       for (const b of buns) {
         if (b.span < 0) continue;
-        const v = old[b.span].v[node(b, lines[b.span])];
+        const oldNode = node(b, lines[b.span]);
+        const v = old[b.span].v[oldNode];
+        const rebound = Math.max(0, old[b.span].y[oldNode] * 24 - v * 0.35);
         b.span = on && b.x < peg.x !== rope.a.x < peg.x ? 1 : 0;
         const line = spans()[b.span],
           s = rope.springs[b.span],
           n = node(b, line);
         s.y[n] = clamp(b.y + b.r - surface(b, line, s), 0, 65);
-        s.v[n] = v;
-        if (!on) for (let i = 1; i < segments; i++) s.v[i] -= b.mass * 180;
+        s.v[n] += v;
+        if (!on) for (let i = 1; i < segments; i++) s.v[i] -= b.mass * rebound;
       }
       sound(on ? 710 : 480, 0.15, on ? 1280 : 160);
       burst(peg.x, peg.y, gold, on ? "SPLIT" : "SLIP");
@@ -290,7 +292,11 @@
       const length = Math.hypot(z.x - a.x, z.y - a.y);
       const slope =
         (z.y - a.y) / (z.x - a.x || 1) +
-        clamp(((s.y[n + 1] - s.y[n - 1]) * 6) / (z.x - a.x || 1), -0.065, 0.09);
+        clamp(
+          ((s.y[n + 1] - s.y[n - 1]) * 6) / (z.x - a.x || 1),
+          -0.065,
+          0.065,
+        );
       const speed = clamp(
         855 - length * 0.22 + s.y[n] * 1.6 - s.v[n] * 0.18,
         660,
@@ -437,7 +443,9 @@
         if (direction) {
           const center = clamp(buns[0].x, 116, W - 116);
           rope.a.x = center - 100;
-          const tilt = direction * Math.min(80, 90 * Math.abs(peg.x - center) / (peg.y - 210));
+          const tilt =
+            direction *
+            Math.min(80, (90 * Math.abs(peg.x - center)) / (peg.y - 210));
           rope.a.y = peg.y + 85 - tilt;
           move(center + 100, peg.y + 85 + tilt);
         } else {
@@ -867,7 +875,9 @@
         label("DRAG UNDER THE BUN", peg.x, y + 48, 23, gold, 5);
         label("Hold to catch  •  Release to serve", peg.x, y + 78, 18);
         label(
-          "SPACE hold   /   ← → aim   /   ↑ wrap",
+          matchMedia("(pointer: coarse)").matches || W < 520
+            ? "Tilt toward the chili for an extra bun"
+            : "SPACE hold   /   ← → aim   /   ↑ wrap",
           peg.x,
           y + 106,
           15,
