@@ -296,11 +296,26 @@
       #garage { padding-top:4px; }
       #paints button { margin-top:3px; }
     }
+    #cargo { display:grid; font:900 14px monospace; gap:3px; }
+    #cargo b { color:#ffdb59; }
+    #cargo span { font-size:12px; color:#bedcdf; }
+    #warning { font:bold 14px monospace; display:block; }
+    #warning:empty { display:none; }
+    #bank { min-width:max(23%,206px); }
+    @media (max-aspect-ratio:4/5) {
+      #cargo { display:flex; align-items:center; gap:12px; }
+    }
+    @media (max-height:510px) {
+      #warning { font-size:11px; }
+      #bank { min-width:168px; }
+      #cargo { font-size:12px; }
+    }
   </style>
   <main>
     <header>
       <h1>PEEL <b>JOB</b></h1>
-      <div id="loot"><i></i><span id="count">0 / 5</span><span id="bar">♛</span></div>
+      <div id="loot"><i></i><span id="count">0 / 5</span><span id="bar">♛</span>
+        <div id="cargo"><b id="secured"></b><span id="loose"></span></div></div>
       <nav>
         <button id="sound" aria-label="Toggle sound" title="Sound">
           <svg viewBox="0 0 24 24">
@@ -328,13 +343,13 @@
         <small id="status">VAULT 01 &nbsp;/&nbsp; GETAWAY</small>
         <div id="hint" aria-live="polite">Drag <b>MAGNET</b> to the van or tap both.</div>
       </div>
-      <button class="action" id="bank">Close hatch &nbsp; →</button>
+      <button class="action" id="bank"><span id="hatch">Close hatch →</span><span id="warning"></span></button>
     </footer>
   </main>
   <dialog id="guide">
     <h2>THE <b>JOB</b></h2>
     <p>
-      Move MAGNET to the van. Coins lock in on arrival. Meet the quota, then close the hatch.
+      Move MAGNET to the van. Coins ($100 each) lock in on arrival. Gold is worth $600. Meet the quota, then close the hatch.
       For gold jobs, drop BOUNCE on the floor toward the safe to vault the divider. Bank while the bar is inside!
     </p>
     <p>
@@ -548,6 +563,9 @@
     function ready() {
       return coins.filter(o => o.inside).length >= job.quota && (!job.gold || !!bar.inside) && !locked();
     }
+    function cargoValue() {
+      return coins.filter(o => o.inside).length * 100 + (bar.inside ? 600 : 0);
+    }
     function hud() {
       const amount = coins.filter(o => o.inside).length;
       const time = Math.min(deadline - runTime, moves >= 3 ? remaining : Infinity);
@@ -557,7 +575,10 @@
       previousHud = state;
       $("count").textContent = amount + " / 5";
       $("bank").disabled = !ready();
-      $("bank").textContent = locked() ? "Hatch locked" : "Close hatch →";
+      $("secured").textContent = "VAN $" + cargoValue();
+      $("loose").textContent = "LOOSE $" + (1100 - cargoValue());
+      $("hatch").textContent = locked() ? "Hatch locked" : "Close hatch →";
+      $("warning").textContent = moves === 2 ? "Next drop: 2s lockdown" : "";
       $("bar").style.color = bar.inside ? gold : "";
       $("status").textContent = (moves >= 3 ? "LOCKDOWN" : district.name.toUpperCase() + " / " + moves + " OF 3") +
         (Number.isFinite(time) ? " • " + Math.max(0,time).toFixed(1) + "s" : "");
@@ -587,9 +608,10 @@
       $("grade").textContent = "JOB " + number(level) + " / " + job.name.toUpperCase();
       $("verdict").textContent = !bank ? "BUSTED!" : finale ? "CITY CLEARED!" : stars === 3 ? "CROWN JOB!" : "GETAWAY!";
       $("summary").textContent = bank ?
-        coins.filter(a => a.inside).length + " / 5 coins" + (bar.inside ? " + gold" : "") +
+        "$" + cargoValue() + " banked · " + coins.filter(a => a.inside).length + " / 5 coins" + (bar.inside ? " + gold" : "") +
         " in " + runTime.toFixed(2) + "s" + (pb ? " · New best!" : "") :
-        "Shutters down. Plan before placing, then bank before time runs out.";
+        (remaining === 0 ? "Move three triggered lockdown. Bank sooner or use fewer drops." :
+          "Contract expired. Plan before the first drop, then bank before time runs out.");
       const reward = paints.find(p => p.cost > before && p.cost <= totalStars());
       if (reward) $("summary").textContent += " Paint unlocked: " + reward.name + " — see Job board.";
       $("medals").textContent = starsText(stars);
@@ -611,9 +633,9 @@
       if (held) cancel();
       held = r;
       r.from = r.host;
-      r.host = null;
+
       target = null;
-      if (r === rules[2]) glue = null;
+
       for (let i = 0; i < 8; i++) tone(300 + i * 90, 200, 0.03, 0.035, "sawtooth", i * 0.009);
       hud();
     }
@@ -637,6 +659,7 @@
         return;
       }
       if (held === rules[1] && o === floor) aim = directionAt(pointer);
+      if (held === rules[2]) glue = null;
       held.host = o;
       held.stamp = elapsed;
       moves++;
@@ -1036,10 +1059,24 @@
       }
       circle(0, 0, 30, "#79999b", ink, 4);
       circle(0, 0, 21, "#28505c");
-      if (!has(safe, 0) && !reduced.matches) c.rotate(Math.PI * 0.45);
+      c.rotate(moves * Math.PI * 0.45);
       rect(-40, -6, 80, 12, "#bccab5", 5, ink);
       circle(0, 0, 9, paper, ink);
       c.restore();
+
+      // Each ratchet keeps its notch after a committed drop.
+      for (let i = 0; i < 3; i++) {
+        const cx = x + (job.reverse ? -1 : 1) * (i-1)*41, cy = y-43;
+        const spent = moves > i, preview = i === moves && held;
+        const color = spent ? pink : preview ? gold : paper;
+        rect(cx-19, cy-22, 38, 44, ink, 7, preview ? gold : "#56737a", 2);
+        rect(cx-14, cy-17, 28, 34, steel(cy-17,34,"#709695","#1d3846","#45666d"), 5);
+        if (spent) {
+          path([cx-8,cy-8,cx+8,cy+8],color,5);
+          path([cx-8,cy+8,cx+8,cy-8],color,5);
+        } else label(i+1,cx,cy,22,color);
+        if (preview) path([cx-7,cy-23,cx+7,cy-23,cx,cy-16],gold,0,true);
+      }
     }
     function truck() {
       const w = van.w,
@@ -1095,7 +1132,7 @@
       c.rotate(drone.vx * 0.00035);
       for (const d of [-1, 1]) {
         rect(d * 31 - 4, -21, 8, 20, "#759698", 3, ink);
-        const r = 13 + 6 * Math.sin(clock * 60);
+        const r = reduced.matches ? 16 : 13 + 6 * Math.sin(clock * 60);
         rect(d * 31 - r, -24, r * 2, 5, mint, 3);
       }
       rect(-35, -18, 70, 40, "#a9bcbb", 18, ink, 4);
@@ -1200,7 +1237,7 @@
         for (const edge of [x,x+van.w]) glow(edge,F-116,24,color+"99");
       }
       truck();
-      if (rules[0].host) {
+      if (rules[0].host && !reduced.matches) {
         const [mx, my] = anchor(rules[0].host);
         for (let i = 0; i < 52; i++) {
           const t = i * 2.4,
@@ -1226,7 +1263,7 @@
         c.strokeStyle = mint;
         c.lineWidth = 4;
         c.setLineDash([3, 12]);
-        c.lineDashOffset = -elapsed * 32;
+        c.lineDashOffset = reduced.matches ? 0 : -elapsed * 32;
         c.stroke();
         c.setLineDash([]);
         path([tx - 16, ty - 4, tx, ty, tx - 2, ty - 16], mint, 5);
@@ -1236,7 +1273,7 @@
         rect(o.x - o.w / 2 - 4, o.y - o.h / 2 - 4, o.w + 8, o.h + 8, "#ffffff16", 10, held.color, 5);
       }
       for (const r of rules)
-        if (r.host) {
+        if (r.host && r !== held) {
           const o = r.host;
           if (o.r || o === divider || o === van) path([o.x, o.y - o.h / 2, r.x, r.y], r.color);
           sticker(r, r.x, r.y);
@@ -1378,6 +1415,7 @@
     $("sound").onclick = () => {
       unlock();
       muted = !muted;
+      $("sound").setAttribute("aria-pressed", muted);
       $("waves").setAttribute("d", muted ? "M16 9l6 6m0-6-6 6" : "M16 8q4 4 0 8m3-11q7 7 0 14");
       tone(660, 880);
     };
