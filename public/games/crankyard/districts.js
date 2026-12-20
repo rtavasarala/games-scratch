@@ -106,7 +106,7 @@ function districts3D(w, scene) {
       box(city,pearl,x,y+263,z+26,44,12,2);
       rod(city,iron,x,y+270,x,y+347,z,6);
       ball(city,ember,x,y+348,z,5);
-      const cable=group(root,x+dir*139,y+309,z);
+      const cable=group(city,x+dir*139,y+309,z);
       box(cable,iron,0,-90,0,3,180,4);
       box(cable,tint,0,-188,0,58,41,38);
       for (let j=-2;j<=2;j++) box(cable,brass,j*10,-188,20,4,37,2);
@@ -117,10 +117,21 @@ function districts3D(w, scene) {
         crane(dir*720,-80,-60,-dir);
         crane(dir*480,-100,-190,dir);
         const boat=group(root,dir*632,-234,60);
-        box(boat,navy,0,0,0,310,53,56);
-        box(boat,copper,0,-19,30,310,11,4);
+        boat.scale.setScalar(.41);
+        w.polygon(boat,black,[[-179,28],[173,28],[140,-29],[-155,-29]],42,3);
+        box(boat,copper,0,-19,43,286,9,4);
+        box(boat,brass,0,21,43,324,3,4);
         box(boat,tint,0,58,0,151,76,40);
+        box(boat,black,0,96,0,170,10,48);
         for (let j=-4;j<=4;j++) box(boat,pearl,15*j,74,25,10,13,2);
+        for (let j=-9;j<=9;j++) {
+          disk(boat,gilt,j*15,5,45,4,4);
+          box(boat,iron,j*15,44,35,2,32,2);
+        }
+        box(boat,brass,0,58,35,272,3,2);
+        rod(boat,black,-108,24,-108,179,20,4);
+        rod(boat,black,-108,179,99,65,20,2);
+        ball(boat,ember,-108,179,20,6);
         for (const s of [-1,1]) {
           box(boat,black,48*s,120,0,38,70,32);
           box(boat,copper,48*s,141,0,42,14,36);
@@ -128,8 +139,8 @@ function districts3D(w, scene) {
         }
         batch(boat);
         moving.push(t=>{
-          boat.position.x=dir*635+Math.sin(.15*t)*103;
-          boat.position.y=-234+Math.sin(1.15*t)*6;
+          boat.position.x=dir*654+Math.sin(.15*t)*85;
+          boat.position.y=-284+Math.sin(1.15*t)*3;
           boat.rotation.z=Math.cos(t)*.02;
         });
       }
@@ -142,7 +153,7 @@ function districts3D(w, scene) {
           ring(city,copper,x,y-j*71,z,39,7).rotation.x=Math.PI/2;
           box(city,ember,x,y-j*71-13,z+38,43,5,2);
         }
-        const wheel=group(root,x,-120,z+70);
+        const wheel=group(root,x,-310,z+70);
         cog(wheel,copper,78,18,16);
         disk(wheel,black,0,0,18,58,4);
         ring(wheel,light,0,0,22,44,5);
@@ -151,7 +162,7 @@ function districts3D(w, scene) {
         box(city,light,x+70,-286,z,18,450,14);
       }
     } else {
-      const globe=group(root,-590,152,-130);
+      const globe=group(city,-590,152,-130);
       ball(globe,tint,0,0,0,177);
       ring(globe,ice,0,0,0,177,3);
       for (let i=0;i<7;i++) {
@@ -159,7 +170,8 @@ function districts3D(w, scene) {
         orbit.rotation.set(1.33,0,.3,"ZXY");
       }
       for (const dir of [-1,1]) {
-        const station=group(root,dir*600,-118,60);
+        const station=group(root,dir*640,-138,60);
+        station.scale.setScalar(.44);
         ring(station,steel,0,0,0,153,11);
         ring(station,ice,0,0,0,141,3);
         ring(station,tint,0,0,0,125,6);
@@ -180,6 +192,7 @@ function districts3D(w, scene) {
     root.traverse(o=>{o.castShadow=o.receiveShadow=false;});
     const world={root,back,moving};
     w.artwork("backdrop-"+["harbor","ember","lunar"][index],map=>{
+      city.visible=false;
       world.back=map;
       back.dispose();
     });

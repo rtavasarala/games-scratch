@@ -59,7 +59,11 @@ function atmosphere(w,scene) {
 }
 
 async function createRenderer(T) {
-  const renderer=new T.WebGPURenderer({antialias:true,alpha:false});
+  // A software WebGPU adapter can coexist with a hardware WebGL context.
+  const adapter=await navigator.gpu?.requestAdapter().catch(()=>null);
+  const renderer=new T.WebGPURenderer({
+    antialias:true,alpha:false,forceWebGL:!adapter || adapter.info?.isFallbackAdapter,
+  });
   await renderer.init();
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=T.PCFShadowMap;
@@ -73,9 +77,9 @@ async function createRenderer(T) {
   camera.position.set(340,-285,distance);
   const w=workshop(T);
   scene.environment=w.reflections();
-  scene.environmentIntensity=.7;
-  const sun=new T.DirectionalLight(0xffebd1,2.5);
-  sun.position.set(-90,310,950);
+  scene.environmentIntensity=.55;
+  const sun=new T.DirectionalLight(0xffebd1,2.3);
+  sun.position.set(-320,520,810);
   sun.target.position.set(340,-285,0);
   sun.castShadow=true;
   sun.shadow.mapSize.set(1024,1024);
@@ -111,7 +115,7 @@ async function createRenderer(T) {
     view={width,height,cx,cy,eggX,eggY,size};
     camera.fov=2*Math.atan(height/(distance*2))*180/Math.PI;
     camera.setViewOffset(width,height,cx-340,-cy-285,width,height);
-    renderer.setPixelRatio(Math.min(2,devicePixelRatio));
+    renderer.setPixelRatio(Math.min(2,Math.max(devicePixelRatio,innerWidth<600?2:1)));
     renderer.setSize(surface.clientWidth,surface.clientHeight,false);
   }
   const observer=new ResizeObserver(measure);
@@ -138,6 +142,6 @@ async function createRenderer(T) {
     cast.egg(eggX,eggY,size,t,Math.max(0,bankFlash-time));
     effects(t);
     renderer.render(scene,camera);
-    surface.dataset.backend=renderer.backend.isWebGPUBackend?"WebGPU":"WebGL2";
+    surface.dataset.backend ||= renderer.backend.isWebGPUBackend?"WebGPU":"WebGL2";
   };
 }

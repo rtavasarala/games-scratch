@@ -18,6 +18,8 @@ function buildCabinet(w,scene) {
   };
   box(rail,black,340,-285,-105,748,625,22);
   box(rail,bed,340,-285,-90,696,574,12);
+  const print=new T.MeshBasicMaterial({transparent:true,opacity:.29,depthWrite:false});
+  w.mesh(frame,new T.PlaneGeometry(696,574),print,340,-285,-79);
   for (let i=0;i<11;i++) {
     const y=-37-i*49;
     box(rail,black,340,y,-83,685,3,2);
@@ -28,7 +30,7 @@ function buildCabinet(w,scene) {
     }
   }
   // Layered flywheels under the drive train.
-  for (const [x,y,r] of [[80,180,108],[581,171,120],[470,450,86],[160,445,72]]) {
+  for (const [x,y,r] of [[82,180,89],[581,171,97],[470,450,86],[160,445,72]]) {
     const hub=group(frame,x,-y,-80);
     cog(hub,iron,r,24,7);
     disk(hub,black,0,0,8,r-14,5);
@@ -127,6 +129,10 @@ function buildCabinet(w,scene) {
   const track=box(scene,iron,0,-108,-30,1,8,10);
 
   return (t)=>{
+    if (print.map!==scene.background) {
+      print.map=scene.background;
+      print.needsUpdate=true;
+    }
     bed.color.set([0x94d3ff,0xff7872,0x999dff][Math.floor(stage/4)]);
     bankLight.color.set([0xffaf36,0xff5314,0x2ddaff][Math.floor(stage/4)]);
     for (let i=0;i<4;i++) {

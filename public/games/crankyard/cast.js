@@ -16,8 +16,9 @@ function buildCast(w, scene) {
     for (let i=0;i<6;i++) ring(hand,brass,-50+i*6,0,0,11,2.5).rotation.y=Math.PI/2;
     disk(hand,piping,-16,0,0,18,18).rotation.y=Math.PI/2;
     for (const x of [-24,-10]) ring(hand,gilt,x,0,0,17,2).rotation.y=Math.PI/2;
-    ball(hand,leather,6,1,1,23,24,21);
-    ball(hand,leather,-1,-14,10,16,11,12).rotation.z=.24;
+    ball(hand,leather,6,3,1,22,24,21);
+    ball(hand,piping,-5,-13,13,18,12,11).rotation.z=.45;
+    ball(hand,leather,-5,-13,15,17,11,11).rotation.z=.45;
     ring(hand,piping,7,2,0,21,1).rotation.y=Math.PI/2;
     for (let i=-4;i<=4;i++) {
       const a=i*.23;
@@ -129,9 +130,7 @@ function buildCast(w, scene) {
 
   function makeEgg() {
     const root=group(scene);
-    disk(root,black,0,0,-58,63,14);
-    ring(root,copper,0,0,-48,62,3);
-    ring(root,gilt,0,0,-43,56,1);
+    disk(root,black,0,0,-58,92,14);
     const egg=group(root);
     const outline=[];
     for (let i=0; i<=32; i++) {
@@ -153,6 +152,7 @@ function buildCast(w, scene) {
     return (x,y,size,t,flash)=>{
       root.position.set(x,y,0);
       root.scale.setScalar(size);
+      root.rotation.set(Math.atan2(285+y,1800),Math.atan2(340-x,1800),0);
       egg.rotation.set(.17,t*.68+flash*8,-.15);
       egg.position.y=Math.sin(2*t)*2+flash*18;
     };

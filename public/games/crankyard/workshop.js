@@ -52,7 +52,9 @@ function workshop(T) {
     }
     const map = texture(color,size);
     map.colorSpace = T.SRGBColorSpace;
-    return {map, normalMap: texture(normal,size), roughnessMap: texture(finish,size)};
+    const amount = leather ? .54 : .32;
+    return {map, normalMap: texture(normal,size), normalScale:new T.Vector2(amount,amount),
+      roughnessMap: texture(finish,size)};
   }
 
   // Warm overhead skylights and cool strip lights reflected in the metal.
