@@ -26,6 +26,9 @@ body::before {
 }
 main { position: relative; box-shadow: 0 0 72px #09091cc9; }
 #theater { position: fixed; inset: 0; pointer-events: none; }
+#theater:not([data-backend]), #theater[data-backend="canvas"] {
+  background: linear-gradient(#13081e22, #13081eb0), var(--backdrop) center / cover;
+}
 canvas { display: block; touch-action: none; user-select: none; cursor: crosshair; }
 button {
   cursor: pointer;

@@ -34,7 +34,7 @@ async function mount(host) {
   const updateDistrict = districts(scene, palette);
   const canvas = renderer.domElement;
   canvas.style.cssText = "width:100%;height:100%;display:block";
-  host.attachShadow({ mode: "closed" }).append(canvas);
+  const shadow = host.attachShadow({ mode: "closed" });
   let lastWidth, lastHeight, lastDpr;
   const backend = renderer.backend;
   if (backend.isWebGPUBackend) {
@@ -47,7 +47,7 @@ async function mount(host) {
   function fallback(error) {
     console.warn("Noodleball: using the flat accessibility renderer", error);
     window.renderTheater = null;
-    host.hidden = true;
+    canvas.remove();
     host.dataset.backend = "canvas";
   }
   renderer.onDeviceLost = fallback;
@@ -88,6 +88,7 @@ async function mount(host) {
         return false;
       }
       renderer.render(scene, camera);
+      if (!canvas.isConnected) shadow.append(canvas);
       host.dataset.backend = backend.isWebGPUBackend ? "webgpu" : "webgl2";
       return true;
     } catch (error) {

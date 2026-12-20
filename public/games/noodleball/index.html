@@ -285,11 +285,14 @@
       }
     }
     let ripple = null, bankFlash = 0, bankSide = 0;
+    const backdrops = ["backdrop-lantern", "backdrop-harbor", "backdrop-palace"];
     function reset(selected = ticket) {
       ticket = selected;
       const district = districts[ticket.district];
       document.body.style.setProperty("--accent", district.accent);
       document.body.style.setProperty("--sky", district.sky[1]);
+      const backdrop = backdrops[ticket.district];
+      document.body.style.setProperty("--backdrop", "url(/assets/ingame/noodleball/" + backdrop + ".webp)");
       best = record(book, ticket).score;
       stampedAt = -1;
       runTime = streak = stars = focus = 0;
@@ -952,7 +955,10 @@
     }
     function market() {
       const t = reduced.matches ? 0 : clock;
+      c.save();
+      c.globalAlpha = 0.36;
       skyline(t);
+      c.restore();
       for (const edge of [0, W]) {
         const dir = edge ? -1 : 1;
         lantern(edge + dir * (W > 600 ? 67 : 32), W > 600 ? 338 : 303, W > 600 ? 1 : 0.52, t);
@@ -970,7 +976,7 @@
     function field() {
       c.lineCap = c.lineJoin = "round";
       const g = c.createLinearGradient(0, 0, 0, H);
-      districts[ticket.district].sky.forEach((color, i) => g.addColorStop(i / 2, color));
+      districts[ticket.district].sky.forEach((color, i) => g.addColorStop(i / 2, color + "55"));
       box(0, 0, W, H, 0, g);
       market();
       spectators();
@@ -1285,7 +1291,7 @@
       const gpu = window.renderTheater?.({
         ...projection, W, H, bowls, rope, buns, peg, floor, waiting, bell, clock, ripple,
         spans: rope ? spans() : [], open: bowls.map((_, i) => lidOpen(ticket, i, runTime)),
-        gate: moonGate(), coin, coinX: coinX(), district: ticket.district,
+        gate: moonGate(), coin, coinX: coinX(), district: ticket.district, backdrop: backdrops[ticket.district],
         reduced: reduced.matches, time: reduced.matches ? 0 : clock,
         wind: ticket.wind ? wind(runTime) / ticket.wind : 0, flash: bankFlash,
       });

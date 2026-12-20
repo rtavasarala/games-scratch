@@ -148,12 +148,12 @@ function waterfront(parent, m, district) {
   }
 }
 
-function districtView(root, m, district) {
+function districtView(root, m, district, backdrop) {
   const layer = group(root);
   const random = randomSource(303 + district);
   const sky = mesh(layer, new T.PlaneGeometry(1, 1),
     unlit(0xffffff, { map: twilight(district), fog: false, toneMapped: false }), 0, 0, -2350);
-  artwork(sky.material, ["backdrop-lantern", "backdrop-harbor", "backdrop-palace"][district]);
+  artwork(sky.material, backdrop);
   sky.renderOrder = -1;
   const fixed = group(layer);
   for (let i = -7; i <= 7; i++) {
@@ -355,7 +355,7 @@ export function districts(scene, m) {
   sparks.frustumCulled = false;
   scene.add(sparks);
   return s => {
-    const view = views[s.district] ??= districtView(distant, m, s.district);
+    const view = views[s.district] ??= districtView(distant, m, s.district, s.backdrop);
     views.forEach(v => v.layer.visible = v === view);
     const backHeight = Math.max(s.H, s.viewWidth * 9 / 16) * 2.73;
     view.sky.scale.set(backHeight * 16 / 9, backHeight, 1);
