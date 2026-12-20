@@ -229,6 +229,7 @@
       W = width;
       H = height;
       floor = H - 88;
+      document.body.style.setProperty("--broth", (H - floor) * scale + "px");
       peg = { x: W / 2, y: H * 0.58 };
       bowls = [0.26, 0.74].map((k) => ({ x: k * W, y: 210, pop: 0 }));
       updateKitchen();
