@@ -27,6 +27,7 @@ for (const game of games) {
   if (game === current) {
     link.setAttribute("aria-current", "page");
     link.addEventListener("click", event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
       menu.close();
     });
