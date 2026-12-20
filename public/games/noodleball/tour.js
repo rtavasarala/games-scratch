@@ -1,7 +1,7 @@
 const districts = [
-  { name: "Lantern Lane", sky: ["#28152e", "#672442", "#c34b31"], accent: "#ffba59" },
-  { name: "Jade Harbor", sky: ["#131833", "#145366", "#399286"], accent: "#71edcd" },
-  { name: "Moon Palace", sky: ["#16112c", "#482663", "#ae4880"], accent: "#ffc0ee" },
+  { name: "Lantern Lane", rule: "Bank off a glowing rail for an upward kick.", sky: ["#28152e", "#672442", "#c34b31"], accent: "#ffba59" },
+  { name: "Jade Harbor", rule: "The ferry pennant shows which way the wind bends your shot.", sky: ["#131833", "#145366", "#399286"], accent: "#71edcd" },
+  { name: "Moon Palace", rule: "The moon gate boosts rising buns. Aim lower for a softer lob.", sky: ["#16112c", "#482663", "#ae4880"], accent: "#ffc0ee" },
 ];
 
 // Each ticket introduces one rule before it is combined with earlier ones.
@@ -11,8 +11,8 @@ const tour = [
   { name: "Take Two", quota: 4, pairs: 2, tip: "Stretch wide to catch both buns", goal: 550 },
   { name: "Rolling Feast", quota: 5, slide: 1.7, tip: "Aim ahead of the sliding bowls", goal: 740 },
   { name: "Salt Breeze", quota: 5, wind: 290, tip: "Tilt against the wind on the way up", goal: 750 },
-  { name: "Ferry Lights", quota: 6, slide: 2.1, pairs: 2, tip: "Split on the peg for twin deliveries", goal: 940 },
-  { name: "Last Call", quota: 5, lids: 2.1, tip: "Serve the open bowl before the bar drains", goal: 780 },
+  { name: "Ferry Lights", wind: 180, quota: 6, slide: 2.1, pairs: 2, tip: "Split on the peg for twin deliveries", goal: 940 },
+  { name: "Last Call", wind: 150, quota: 5, lids: 2.1, tip: "Serve the open bowl before the bar drains", goal: 780 },
   { name: "Typhoon Pier", quota: 6, wind: 510, slide: 2.4, tip: "Watch the gusts and lead your shot", goal: 1000 },
   { name: "Twin Moons", quota: 6, pairs: 1, wind: 340, tip: "Land two bowls in one shot for a double", goal: 1100 },
   { name: "Silk Curtains", quota: 6, slide: 2.6, lids: 1.8, tip: "A closed lid bounces your bun back", goal: 980 },
@@ -25,7 +25,7 @@ function dailyOrder(date = new Date()) {
   return {
     index: "daily", day, name: "Midnight Special", district: day % 3,
     quota: 7, goal: 1150, slide: 1.6 + (day % 7) / 5,
-    wind: (day % 5) * 110, lids: day % 2 ? 2 : 0, pairs: 2 + day % 3,
+    wind: (1 + day % 5) * 95, lids: day % 2 ? 2 : 0, pairs: 2 + day % 3,
     tip: "Today's fixed order • beat your best",
   };
 }

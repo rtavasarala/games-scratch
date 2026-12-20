@@ -4,7 +4,7 @@ function skyline(time) {
   const { accent } = districts[district];
   const horizon = floor - 138;
   const moonX = W * (district === 1 ? 0.28 : 0.72);
-  const moonY = horizon - 138;
+  const moonY = district === 2 ? moonGate().y : horizon - 138;
   glow(moonX, moonY, 184, accent + "48");
   oval(moonX, moonY, 89, 89, accent + "70");
   oval(moonX, moonY, 96, 96, null, accent + "54", 2);
@@ -27,7 +27,11 @@ function skyline(time) {
       box((i * 89 + Math.sin(time + i) * 21) % W, horizon + i * 2.4, i % 4 * 14 + 6, 3, 2, "#71edcd49");
     local(W * 0.38 + Math.cos(time * 0.22) * W * 0.17, horizon + 34 + Math.sin(time) * 4, () => {
       path("M-94 -8 Q0 9 94 -8 L65 15 H-63Z", "#13172d");
-      path("M0 0 V-156", null, "#13172d", 6);
+      path("M0 0 V-184", null, "#13172d", 6);
+      local(0, -183, () => {
+        c.scale(wind(runTime) / ticket.wind, 1);
+        path("M0 0 L90 10 L0 19 Z", mint, ink, 2);
+      });
       for (let i = 0; i < 5; i++)
         local(0, -143 + i * 26, () => {
           c.scale(0.54 + i * 0.12, 1);
@@ -157,4 +161,44 @@ function chiliPreview() {
   }
   box(peg.x - 82, 306, 164, 27, 13, ink);
   label("CHILI  +1 BUN", peg.x, 320, 17, gold);
+}
+
+function landmark() {
+  if (ticket.district === 0) {
+    for (const x of [16, W - 16]) {
+      box(x - 6, 310, 12, 120, 6, gold, ink, 2);
+      for (let i = 0; i < 4; i++)
+        local(x, 330 + i * 26, () => path("M-4 3 L0 -4 L4 3", null, ink, 2));
+    }
+  }
+  if (ticket.district === 2) {
+    const { x, y, radius } = moonGate();
+    oval(x, y, radius, radius, "#ffd89829", "#ffd898b3", 4);
+    local(x, y, () => {
+      path("M-10 5 L0 -6 L10 5 M-10 -6 L0 -17 L10 -6", null, cream, 4);
+      label("LIFT", 0, 21, 14, cream, 4);
+    });
+  }
+}
+
+function spectators() {
+  const cheer = clamp(1 - (clock - stampedAt) * 1.6, 0, 1);
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < (W > 680 ? 3 : 1); i++) {
+      const y = floor - 35 - (reduced.matches ? 0 : 24 * Math.sin(cheer * Math.PI));
+      local(W / 2 + side * (W / 2 - 41 - i * 52), y, () => {
+        const color = cheer ? gold : districts[ticket.district].accent;
+        path("M-21 -5 L-22 -29 L-6 -17 L8 -17 L21 -29 L21 0Z", color, ink, 4);
+        oval(0, 0, 23, 20, color, ink, 4);
+        for (const x of [-9, 9]) local(x, 0, () => {
+          if (cheer) path("M-4 0 Q0 -7 4 0", null, ink, 3);
+          else oval(0, -1, 2, 3, ink);
+        });
+        if (cheer) oval(0, 7, 4, 5, red, ink, 2);
+        else path("M-6 6 Q-3 10 0 6 Q3 10 6 6", null, ink, 2);
+        box(-25, 15, 50, 22, 9, "#b83939", ink, 4);
+        if (cheer) label("!", 0, -40, 23, gold, 5);
+      });
+    }
+  }
 }

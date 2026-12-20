@@ -7,14 +7,14 @@ const source = name => readFileSync(new URL(name, import.meta.url), "utf8");
 const logic = source("tour.js");
 const game = source("index.html").split("<script>")[1].split("</script>")[0];
 
-function simulate(width, height, commands) {
+function simulate(width, height, commands, reducedMotion = true) {
   const element = {
     style: { setProperty() {} }, getContext() { return { setTransform() {} }; }, showModal() {}, setAttribute() {},
     clientWidth: width, clientHeight: height,
   };
   return runInNewContext(logic + "\n" + game + "\n" + commands, {
     window: {}, document: { body: element, querySelector: () => element, getElementById: () => element },
-    devicePixelRatio: 1, matchMedia: () => ({ matches: true }),
+    devicePixelRatio: 1, matchMedia: () => ({ matches: reducedMotion }),
     getComputedStyle: () => new Proxy({}, { get: () => "0px" }),
     requestAnimationFrame() {}, performance, assert,
   });
@@ -104,7 +104,7 @@ test("misses cannot stamp a slip; chili spawns a bun, only a bowl stamps", () =>
     step(tick);
     assert.equal(tears, 1);
     assert.equal(served, 0);
-    assert.equal(stampedAt, undefined);
+    assert.equal(stampedAt, -1);
     Object.assign(buns[0], { readyAt: 0, x: peg.x, y: 315, vy: -450 });
     step(tick);
     assert.equal(buns.length, 2);
@@ -117,4 +117,42 @@ test("misses cannot stamp a slip; chili spawns a bun, only a bowl stamps", () =>
     assert.equal(served, 1);
     assert.equal(tears, 2);
   `);
+});
+
+test("district boosts change flight once per release and the harbor gust reverses", () => {
+  simulate(390, 789, `
+    const bank = { x: 41, y: 350, r: 28, mass: 1, vx: -500, vy: -480 };
+    flight(bank);
+    assert.ok(bank.lit && bank.vy < -480);
+    reset(tour[4]);
+    assert.ok(wind(1) > 0 && wind(2) < 0);
+    reset(tour[8]);
+    const b = { ...moonGate(), r: 28, vx: 0, vy: -400 };
+    flight(b);
+    assert.ok(b.lunar && b.vy < -590);
+    const v = b.vy;
+    flight(b);
+    assert.ok(b.vy > v);
+  `);
+});
+
+test("fixed input replay matches every physics snapshot with full and reduced effects", () => {
+  const commands = `
+    const poses = [];
+    for (const t of tour) {
+      reset(t);
+      for (let i = 0; i < 420 && !end; i++) {
+        if (i === 0 || i === 250) {
+          begin(26, peg.y + 85);
+          move(W - 26, peg.y + 85);
+        }
+        if (i === 160 || i === 396) release();
+        if (freeze > 0) freeze -= tick;
+        else step(tick);
+        poses.push([served, tears, score, streak, focus, energy, ...buns.map(b => [b.x, b.y, b.vx, b.vy])]);
+      }
+    }
+    JSON.stringify(poses);
+  `;
+  assert.equal(simulate(390, 789, commands, false), simulate(390, 789, commands, true));
 });
