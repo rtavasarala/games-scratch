@@ -12,8 +12,19 @@ final class ArcadeModule: ExactModule {
     }
 }
 
+#if os(macOS)
+private final class GameWebView: WKWebView {
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        window?.makeFirstResponder(self)
+    }
+}
+#else
+private typealias GameWebView = WKWebView
+#endif
+
 final class GameSurface: ExactNativeInstance {
-    private let web = WKWebView()
+    private let web = GameWebView()
     private var loaded: URL?
 
     override var view: ExactNativeView { web }
