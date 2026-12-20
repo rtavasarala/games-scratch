@@ -169,3 +169,21 @@ test("a stale tab replay preserves later clears and better ratings", () => {
     assert.equal(record(readBook(), tour[1]).stars, 3);
   `, { assert, localStorage: { getItem: () => save, setItem: (_, value) => save = value } });
 });
+
+test("losing focus while loaded preserves shot until re-grab and release", () => {
+  simulate(390, 789, `
+    const key = { code: "Space", target: {}, preventDefault() {} };
+    window.onkeydown(key);
+    for (let j = 0; j < 115; j++) step(tick);
+    const loaded = rope;
+    assert.equal(buns[0].span, 0);
+    window.onblur();
+    window.onkeyup(key);
+    assert.equal(shot, 0);
+    window.onkeydown(key);
+    assert.equal(rope, loaded);
+    window.onkeyup(key);
+    assert.equal(shot, 1);
+    assert.ok(buns[0].vy < 0);
+  `);
+});

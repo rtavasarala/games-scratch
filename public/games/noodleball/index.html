@@ -94,7 +94,7 @@
     function openTour() {
       if (route.open) return;
       keys.clear();
-      release();
+      pointer = null;
       byId("rule").textContent = districts[ticket.district].rule;
       byId("total").textContent = tour.reduce((n, t) => n + record(book, t).stars, 0) + "/36 ★";
       const stops = byId("stops");
@@ -752,6 +752,10 @@
       unlock();
       pointer = e.pointerId;
       canvas.setPointerCapture(pointer);
+      if (rope) {
+        rope.origin = { x, y };
+        return;
+      }
       begin(x, y);
       rope.thumb = e.pointerType === "touch";
       rope.origin = { x, y };
@@ -807,6 +811,7 @@
       if (k === "KeyM") toggleAudio();
       if (k === "Space" && pointer === null) {
         pointer = "key";
+        if (rope) return;
         aim = 0;
         begin(26, peg.y + 85);
         move(W - 26, peg.y + 85);
@@ -826,7 +831,7 @@
     };
     window.onblur = () => {
       keys.clear();
-      release();
+      pointer = null;
     };
     function paint(fill, stroke, width) {
       if (fill) {
@@ -1209,7 +1214,7 @@
       } else if (!end) {
         const loaded = buns.some((b) => b.span >= 0);
         const stress = rope ? Math.max(...rope.springs.map(s => s.stress)) : 0;
-        const note = stress > 0.75 ? "Strand tearing! Release now" : loaded
+        const note = rope && pointer === null ? "Hold again to resume aiming" : stress > 0.75 ? "Strand tearing! Release now" : loaded
           ? rope.hook
             ? "Flick down to slip the peg"
             : buns.every(b => b.span >= 0 && charge(b) === 1)
@@ -1264,6 +1269,12 @@
     function frame(now) {
       if (route.open || window.frameElement?.inert || document.hidden) {
         lastTime = now;
+        requestAnimationFrame(frame);
+        return;
+      }
+      if (rope && pointer === null) {
+        lastTime = now;
+        draw();
         requestAnimationFrame(frame);
         return;
       }
