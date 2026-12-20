@@ -1254,11 +1254,15 @@
       reset();
     };
     $("end").oncancel = (e) => e.preventDefault();
+    document.addEventListener("click", (e) => {
+      if (e.detail) e.target.closest("button")?.blur();
+    });
     window.onkeydown = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || $("manual").open || finished)
         return;
       const k = e.key.toLowerCase(),
         g = gears[selected];
+      if (k === " " && e.target instanceof HTMLButtonElement) return;
       if (k === " " || k.startsWith("arrow")) e.preventDefault();
       if (e.repeat || drag) return;
       unlock();
