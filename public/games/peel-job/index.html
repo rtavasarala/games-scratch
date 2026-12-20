@@ -1052,6 +1052,13 @@
       else circle(x+dx,cy,6,ink,color,3);
       label(tag,x-dx*.2,cy,18,color);
     }
+    function sceneState(drag) {
+      return {
+        W, H, F, ox, oy, scale, compact, level, job, district, van, safe, bar, coins,
+        divider, bumpers, drone, rules, paint, moves, elapsed, held, drag,
+        locked: locked(), jammed: has(drone, 2), reduced: reduced.matches,
+      };
+    }
     function draw() {
       c.clearRect(-ox / scale, -oy / scale, canvas.width / scale, canvas.height / scale);
       c.save();
@@ -1064,11 +1071,7 @@
         x: clamp(pointer.x, 82, W - 82),
         y: clamp(pointer.y - (compact ? 110 : 62), 80, H - 36),
       };
-      renderVault(c, {
-        W, H, F, ox, oy, scale, compact, level, job, district, van, safe, bar, coins,
-        divider, bumpers, drone, rules, paint, moves, elapsed, held, drag,
-        locked: locked(), jammed: has(drone, 2), reduced: reduced.matches,
-      });
+      renderVault(c, sceneState(drag));
       if (job.belt) {
         for (let x=44-(clock*100)%42; x<W-20; x+=42)
           path([x+9,F+6,x,F+15,x+9,F+24],gold,4);
@@ -1270,8 +1273,14 @@
     $("reset").onclick = start;
     let renderVault, loadFailed = false, last = performance.now();
     function intro() {
-      c.fillStyle = "#081c27";
+      c.clearRect(-ox/scale,-oy/scale, W + 2*ox/scale,H + 2*oy/scale);
+      c.fillStyle = "#030c19ab";
       c.fillRect(-ox/scale,-oy/scale, W + 2*ox/scale,H + 2*oy/scale);
+      c.save();
+      if (job.reverse) {
+        c.translate(W, 0);
+        c.scale(-1, 1);
+      }
       const x=W/2, y=H/2;
       for(let i=0;i<36;i++){
         const a=i*Math.PI/18 + (reduced.matches ? 0 : elapsed);
@@ -1280,15 +1289,7 @@
       circle(x,y,48,"#102f3c",paper,3);
       label(number(level),x,y,41,gold);
       label(loadFailed?"WebGPU or WebGL2 required":"Opening "+district.name+"…",x,y+105,23,paper);
-    }
-    if (window.document) {
-
-      import("./renderer.js").then(module => module.createRenderer(canvas)).then(render => {
-        renderVault = render;
-      }).catch(error => {
-        console.error(error);
-        loadFailed = true;
-      });
+      c.restore();
     }
     function frame(now) {
       if (window.frameElement?.inert) {
@@ -1339,8 +1340,19 @@
       requestAnimationFrame(frame);
     }
     resize();
-
     new ResizeObserver(resize).observe(canvas);
     requestAnimationFrame(frame);
+  </script>
+  <script type="module">
+    const bay = ["harbor", "foundry", "spire"][Math.floor(level / 5)];
+    canvas.style.background = "center / cover url(/assets/ingame/peel-job/backdrop-" + bay + ".webp)";
+    try {
+      const { createRenderer } = await import("./renderer.js");
+      renderVault = await createRenderer(canvas, sceneState);
+      canvas.style.background = "";
+    } catch (error) {
+      console.error(error);
+      loadFailed = true;
+    }
   </script>
 </html>
