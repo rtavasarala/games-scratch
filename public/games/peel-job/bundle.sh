@@ -17,5 +17,6 @@ export {
 } from 'three/webgpu'
 export { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 ENTRY
-"$tmp/node_modules/.bin/esbuild" "$tmp/engine.mjs" --format=esm --bundle --minify --outfile=three.js
+"$tmp/node_modules/.bin/esbuild" "$tmp/engine.mjs" --format=esm --bundle --minify --outfile="$tmp/three.js"
+sed 's/[[:blank:]]*$//' "$tmp/three.js" > three.js
 cp "$tmp/node_modules/three/LICENSE" three.LICENSE
