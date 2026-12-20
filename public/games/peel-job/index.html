@@ -19,7 +19,7 @@
       color: var(--paper);
       font-family: Arial, sans-serif;
       user-select: none;
-      touch-action: none;
+      touch-action: manipulation;
       overflow: hidden;
     }
     main {
@@ -310,6 +310,13 @@
       #bank { min-width:168px; }
       #cargo { font-size:12px; }
     }
+    #receipt {
+      background:#fff5dc; color:#172d36; border-block:3px dashed #81988e;
+      font:bold 15px/1.65 monospace; padding:10px 14px; margin-top:16px;
+    }
+    #receipt .row:last-child { border-top:1px dashed; font-size:18px; }
+    #receipt b { color:inherit; }
+    #summary { margin:12px 0 6px; }
   </style>
   <main>
     <header>
@@ -365,6 +372,11 @@
   <dialog id="result">
     <small id="grade"></small>
     <h2 id="verdict"></h2>
+    <div id="receipt">
+      <div class="row"><span id="lineCoins"></span><b id="coinPay"></b></div>
+      <div class="row"><span id="lineBar"></span><b id="barPay"></b></div>
+      <div class="row"><span>BANKED</span><b id="net"></b></div>
+    </div>
     <p id="summary"></p>
     <div id="medals"></div>
     <button class="action" id="next"></button>
@@ -506,7 +518,7 @@
         job.jammer ? "Jam drone" : job.scan ? "Scan gate" : "",
         job.limit ? job.limit + "s" : "",
       ].filter(Boolean).join("  ·  ");
-      previousHud = "";
+      previousHud = feedback = "";
       ended = false;
       dust = [];
       const box = (name, x, y, w, h) => ({ name, x, y, w, h });
@@ -556,7 +568,7 @@
       spots();
       hud();
     }
-    let previousHud = "";
+    let previousHud = "", feedback = "";
     function locked() {
       return !has(drone, 2) && (job.jammer || (job.scan && clock % job.scan < job.scan * .55));
     }
@@ -569,7 +581,7 @@
     function hud() {
       const amount = coins.filter(o => o.inside).length;
       const time = Math.min(deadline - runTime, moves >= 3 ? remaining : Infinity);
-      const state = [moves, time.toFixed(1), held?.name, target?.name, aimName(), bar.inside,
+      const state = [moves, feedback, time.toFixed(1), held?.name, target?.name, aimName(), bar.inside,
         amount, locked(), has(drone, 2)].join(":");
       if (previousHud === state) return;
       previousHud = state;
@@ -594,6 +606,7 @@
       else if (locked()) hint = "Wait for green or STICK the drone.";
       else if (ready()) hint = bar.inside ? "Gold aboard! Close the hatch." :
         moves >= 3 ? "Bank before lockdown!" : "Bank or try BOUNCE on the left floor for gold.";
+      if (feedback) hint = feedback;
       $("hint").textContent = job.reverse ? hint.replace("left floor", "right floor") : hint;
     }
     function finish(bank) {
@@ -607,9 +620,15 @@
       const finale = level === jobs.length - 1;
       $("grade").textContent = "JOB " + number(level) + " / " + job.name.toUpperCase();
       $("verdict").textContent = !bank ? "BUSTED!" : finale ? "CITY CLEARED!" : stars === 3 ? "CROWN JOB!" : "GETAWAY!";
+      const paidCoins = bank ? coins.filter(a => a.inside).length : 0;
+      const paidBar = bank && bar.inside;
+      $("lineCoins").textContent = paidCoins + " × COIN";
+      $("lineBar").textContent = Number(!!paidBar) + " × GOLD";
+      $("coinPay").textContent = "$" + paidCoins * 100;
+      $("barPay").textContent = paidBar ? "$600" : "$0";
+      $("net").textContent = "$" + (bank ? cargoValue() : 0);
       $("summary").textContent = bank ?
-        "$" + cargoValue() + " banked · " + coins.filter(a => a.inside).length + " / 5 coins" + (bar.inside ? " + gold" : "") +
-        " in " + runTime.toFixed(2) + "s" + (pb ? " · New best!" : "") :
+        moves + (moves === 1 ? " drop" : " drops") + " · " + runTime.toFixed(2) + "s" + (pb ? " · New best!" : "") :
         (remaining === 0 ? "Move three triggered lockdown. Bank sooner or use fewer drops." :
           "Contract expired. Plan before the first drop, then bank before time runs out.");
       const reward = paints.find(p => p.cost > before && p.cost <= totalStars());
@@ -631,6 +650,7 @@
     }
     function peel(r) {
       if (held) cancel();
+      feedback = "";
       held = r;
       r.from = r.host;
 
@@ -655,6 +675,10 @@
     }
     function place(o) {
       if (!o || o.secured || o === held.from || tags(o).length >= 2) {
+        const missed = pointer && objects.find(a => near(pointer, a));
+        feedback = missed === held.from ? "Same surface. Choose another target." :
+          missed && tags(missed).length >= 2 ? "Two stickers here already. Pick another target." :
+          "Missed. Release on a highlighted object.";
         cancel();
         return;
       }
@@ -1211,6 +1235,28 @@
       path([w / 2 - fold, h / 2, w / 2, h / 2 - fold, w / 2 - fold, h / 2 - fold], paper, 0, true);
       c.restore();
     }
+    function tether(x, y) {
+      const color = target ? mint : paper;
+      const from = held.from;
+      const length = Math.hypot(x - from.x, y - from.y);
+      const tension = Math.min(1, length / (W * .45));
+      c.beginPath();
+      c.moveTo(from.x, from.y);
+      c.quadraticCurveTo((x + from.x)/2, (y + from.y)/2 + 65*(1-tension), x, y);
+      c.lineWidth = 2 + tension * 3;
+      c.strokeStyle = ink;
+      c.stroke();
+      c.lineWidth -= 1;
+      c.strokeStyle = color;
+      c.stroke();
+      const tag = target === van && held === rules[0] ? "VAN LOCK" : target ? "DROP" : "AIM";
+      const cy = Math.max(21,y-55);
+      rect(x-68,cy-19,136,38,ink,12,color,2);
+      const dx = job.reverse ? 48 : -48;
+      if (target) path([x+dx-7,cy,x+dx-2,cy+6,x+dx+8,cy-7],color,4);
+      else circle(x+dx,cy,6,ink,color,3);
+      label(tag,x-dx*.2,cy,18,color);
+    }
     function draw() {
       c.clearRect(-ox / scale, -oy / scale, canvas.width / scale, canvas.height / scale);
       c.save();
@@ -1279,7 +1325,8 @@
           sticker(r, r.x, r.y);
         }
       if (held && pointer) {
-        const x = clamp(pointer.x, 82, W - 82), y = clamp(pointer.y - 54, 36, H - 36);
+        const x = clamp(pointer.x, 82, W - 82), y = clamp(pointer.y - (compact ? 110 : 62), 80, H - 36);
+        tether(x,y);
         path([x, y, pointer.x, pointer.y], held.color, 2);
         circle(pointer.x, pointer.y, 10, target ? held.color : ink, paper, 2);
         sticker(held, x, y, true);
